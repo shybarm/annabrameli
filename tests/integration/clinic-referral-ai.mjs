@@ -11,7 +11,7 @@ const context=vm.createContext({exports:{},AbortSignal,console,Deno:{env:{get:(n
 }});
 vm.runInContext(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,context);
 const client={rpc:async(name,args)=> name==='claim_clinic_referral_ai'?{data:jobs.shift()??null,error:null}:(results.push(args),{error:null})};
-const job=(asked=[])=>({conversation_id:'fake-id',claim:'fake-claim',asked,messages:[{role:'user',content:'ילד, אלרגיה למזון. מספר בדיקה 0500000001 test@example.com'}]});
+const job=(asked=[])=>({service_resume_v2:true,conversation_id:'fake-id',claim:'fake-claim',asked,messages:[{role:'user',content:'ילד, אלרגיה למזון. מספר בדיקה 0500000001 test@example.com'}]});
 jobs=[job()];await context.exports.processReferralAi(client);assert.equal(results.at(-1).p_action,'finish');assert.equal(results.at(-1).p_origin,'model');
 assert.doesNotMatch(JSON.stringify(requests),/0500000001|test@example.com/);
 jobs=[job(['known','age'])];const count=requests.length;await context.exports.processReferralAi(client);assert.equal(results.at(-1).p_action,'finish');assert.equal(requests.length,count);
@@ -44,7 +44,15 @@ assert.equal(urls.length,before);assert.equal(results.at(-1).p_action,'consent_c
 console.log('PASS: Google endpoint/model, explicit activation, separate redacted history, historical consent exclusion, no silent provider fallback.');
 
 env={GEMINI_API_KEY:'fake-google-key',CLINIC_AI_PROVIDER:'google'};
-for(const [stage,action,expected] of [['phone_opening','reason_ack','reason_ack'],['consent_reply','availability','availability'],['closing_reply','apology','apology'],['consent_reply','finish','consent_clarify'],['closing_reply','consent_yes','human']]) {
+for(const [stage,action,expected] of [['phone_opening','reason_ack','reason_ack'],['consent_reply','availability','availability'],['closing_reply','apology','apology'],['consent_reply','finish','consent_clarify'],['closing_reply','consent_yes','hold']]) {
  modelAction=action;jobs=[job([stage])];await context.exports.processReferralAi(client);assert.equal(results.at(-1).p_action,expected);
 }
 console.log('PASS: contextual responses remain stage-bound; invalid model actions cannot bypass consent or restart closing intake.');
+
+modelAction='human'; jobs=[job(['phone_opening'])]; await context.exports.processReferralAi(client); assert.equal(results.at(-1).p_action,'hold');
+modelAction='service_question'; jobs=[job(['phone_opening'])]; await context.exports.processReferralAi(client); assert.equal(results.at(-1).p_action,'service_question');
+const staff=job(['phone_opening']);staff.messages=[{role:'user',content:'אפשר לדבר עם נציג?'}];jobs=[staff]; await context.exports.processReferralAi(client);assert.equal(results.at(-1).p_action,'human');
+console.log('PASS: unknown facts do not cause staff takeover; explicit staff request does.');
+
+const legacy=job(['phone_opening']);delete legacy.service_resume_v2;modelAction='service_question';jobs=[legacy];const resultCount=results.length;await context.exports.processReferralAi(client);assert.equal(results.length,resultCount);
+console.log('PASS: a function deployment before the migration cannot fall through to unsolicited referrals.');
