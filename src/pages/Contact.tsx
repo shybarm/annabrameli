@@ -39,7 +39,6 @@ const hours = [
 const Contact = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [whatsappServiceConsent, setWhatsappServiceConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -58,7 +57,7 @@ const Contact = () => {
         body: {
           name: formData.name.trim(),
           phone: formData.phone.trim(),
-          whatsappServiceConsent,
+          whatsappServiceConsent: true, // Service follow-up is included in this form submission.
           email: formData.email.trim(),
           subject: formData.subject.trim(),
           message: formData.message.trim(),
@@ -221,12 +220,9 @@ const Contact = () => {
                       />
                     </div>
 
-                    <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
-              <input type="checkbox" checked={whatsappServiceConsent}
-                onChange={(event) => setWhatsappServiceConsent(event.target.checked)}
-                className="mt-1 h-4 w-4 shrink-0 accent-primary" />
-              <span>אפשר לחזור אליי בוואטסאפ בקשר לפנייה, גם באמצעות מענה אוטומטי של המרפאה.</span>
-            </label>
+                    <p className="text-sm leading-6 text-muted-foreground">
+              לאחר שליחת הטופס תקבלו הודעת שירות בוואטסאפ בנוגע לפנייה, בהתאם לשעות המענה של המרפאה. אפשר להפסיק בהודעת ״הסר״.
+            </p>
             <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
                       {isSubmitting ? (
                         <span className="flex items-center gap-2">

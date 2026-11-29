@@ -139,8 +139,9 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // Service reply is opt-in. Email remains successful if WhatsApp scheduling is unavailable.
-    if (body.whatsappServiceConsent === true) {
+    // A submitted phone starts the service route; the scheduler preserves opt-outs,
+    // existing conversations, service hours and duplicate suppression.
+    if (phone) {
       const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^0/, "972");
       const { error: queueError } = await supabase.rpc("schedule_clinic_referral", {
         p_phone: normalizedPhone, p_name: name, p_source: "contact_form",

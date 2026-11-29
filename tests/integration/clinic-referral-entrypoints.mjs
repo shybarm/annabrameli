@@ -44,8 +44,21 @@ const contactHandler=await handler('supabase/functions/notify-contact/index.ts',
   createClient:()=>({from:()=>contactTable,rpc:async(name,args)=>{contactCalls.push({name,args});return {data:true,error:null};}})
 });
 const contact=async(consent)=>contactHandler(new Request('https://example.test/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'בדיקה',phone:'0500000001',whatsappServiceConsent:consent})}));
-assert.equal((await contact(false)).status,200);assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,0);
-assert.equal((await contact(true)).status,200);assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,1);assert.equal(contactCalls.at(-1).args.p_source,'contact_form');
-mailError={message:'test failure'};assert.equal((await contact(true)).status,502);assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,1);
+assert.equal((await contact(false)).status,200);assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,1);
+assert.equal((await contact(true)).status,200);assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,2);assert.equal(contactCalls.at(-1).args.p_source,'contact_form');
+mailError={message:'test failure'};assert.equal((await contact(true)).status,502);assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,2);
 assert.equal(emails,3);
-console.log('PASS: real handler authentication, key 0, key 1, DID, phone normalization, delayed scheduling without immediate send, error handling, legacy fallback, website opt-in and failed-email suppression. All providers mocked.');
+console.log('PASS: real handler authentication, key 0, key 1, DID, phone normalization, delayed scheduling without immediate send, error handling, legacy fallback, automatic form service follow-up and failed-email suppression. All providers mocked.');
+
+mailError=null;
+assert.equal((await contact(undefined)).status,200);
+assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_referral').length,3);
+const waitlistHandler=await handler('supabase/functions/notify-waitlist/index.ts',{
+ Resend:class {emails={send:async()=>({error:null})};},
+ createClient:()=>({from:()=>contactTable,rpc:async(name,args)=>{contactCalls.push({name,args});return {data:true,error:null};}})
+});
+const response=await waitlistHandler(new Request('https://example.test/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Owner test',phone:'0525916393'})}));
+assert.equal(response.status,200);
+assert.equal(contactCalls.filter(c=>c.name==='register_whatsapp_waitlist').length,1);
+assert.equal(contactCalls.find(c=>c.name==='register_whatsapp_waitlist').args.p_start,true);
+console.log('PASS: missing checkbox fields still schedule contact and waitlist once per handler call. No network sends.');

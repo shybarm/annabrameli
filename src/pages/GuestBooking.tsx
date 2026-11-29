@@ -325,7 +325,6 @@ export default function GuestBooking() {
   };
 
 
-  const [whatsappConsent, setWhatsappConsent] = useState(false);
 
   const handleJoinWaitlist = async () => {
     setWaitlistSending(true);
@@ -337,7 +336,7 @@ export default function GuestBooking() {
           email,
           clinicName: selectedClinic?.name || '',
           notes: 'הצטרפות לרשימת המתנה מתוך דף קביעת התור',
-          whatsappConsent,
+          whatsappConsent: true, // Service follow-up is included in waitlist registration.
         },
       });
       if (error) throw error;
@@ -782,10 +781,9 @@ export default function GuestBooking() {
                 : 'מוזמנים להיכנס לרשימת ההמתנה - ניצור איתכם קשר ברגע שיתפנה תור מוקדם יותר.'}
             </DialogDescription>
           </DialogHeader>
-          {!waitlistJoined && <label className="flex items-start gap-2 text-sm leading-relaxed">
-            <input type="checkbox" checked={whatsappConsent} onChange={e => setWhatsappConsent(e.target.checked)} className="mt-1" />
-            אני מסכים/ה לקבל בוואטסאפ ממרפאת ד״ר אנה ברמלי אישור רישום ועדכונים על רשימת ההמתנה והתפנות תור. אפשר להפסיק בכל עת בהודעת ״הסר״.
-          </label>}
+          {!waitlistJoined && <p className="text-sm leading-relaxed">
+            לאחר ההרשמה תקבלו בוואטסאפ אישור ועדכונים בנוגע לרשימת ההמתנה, בהתאם לשעות המענה של המרפאה. אפשר להפסיק בהודעת ״הסר״.
+          </p>}
           <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-start">
             {waitlistJoined ? (
               <Button className="w-full sm:w-auto" onClick={() => setWaitlistOpen(false)}>

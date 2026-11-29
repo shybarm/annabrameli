@@ -52,7 +52,7 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Only the explicit website opt-in starts the WhatsApp follow-up.
+    // Registration includes service follow-up; stored opt-outs and existing flows remain protected.
     {
       const normalizedPhone = phone.replace(/[\s()+-]/g, "").replace(/^0(?=\d{8,9}$)/, "972");
       if (!/^9725\d{8}$/.test(normalizedPhone)) {
@@ -65,7 +65,7 @@ serve(async (req: Request): Promise<Response> => {
         p_name: name,
         p_phone: normalizedPhone,
         p_clinic: "b53104e3-a21b-490b-bdc2-7636ce7d094c",
-        p_start: body.whatsappConsent === true,
+        p_start: true,
       });
       if (registrationError) throw new Error("Waitlist registration unavailable");
     }
