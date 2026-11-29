@@ -4,10 +4,10 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const source=await readFile('supabase/functions/clinic-whatsapp-bot/referral-ai.ts','utf8');
 let env={LOVABLE_API_KEY:'fake-key'},urls=[];
-let jobs=[],results=[],requests=[],modelAction='finish',fail=false,truncated=false;
+let jobs=[],results=[],requests=[],modelAction='finish',modelTopic='',fail=false,truncated=false;
 const context=vm.createContext({exports:{},AbortSignal,console,Deno:{env:{get:(name)=>env[name]}},fetch:async(url,opts)=>{
  urls.push(url);requests.push(JSON.parse(opts.body));if(fail)throw Error('fake outage');
- return {ok:true,json:async()=>({choices:[{finish_reason:truncated?'length':'stop',message:{content:JSON.stringify({action:modelAction})}}]})};
+ return {ok:true,json:async()=>({choices:[{finish_reason:truncated?'length':'stop',message:{content:JSON.stringify({action:modelAction,topic:modelTopic})}}]})};
 }});
 vm.runInContext(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,context);
 const client={rpc:async(name,args)=> name==='claim_clinic_referral_ai'?{data:jobs.shift()??null,error:null}:(results.push(args),{error:null})};
@@ -56,3 +56,13 @@ console.log('PASS: unknown facts do not cause staff takeover; explicit staff req
 
 const legacy=job(['phone_opening']);delete legacy.service_resume_v2;modelAction='service_question';jobs=[legacy];const resultCount=results.length;await context.exports.processReferralAi(client);assert.equal(results.length,resultCount);
 console.log('PASS: a function deployment before the migration cannot fall through to unsolicited referrals.');
+
+modelAction='finish';modelTopic='תגר לבוטנים';
+const formJob=job(['phone_opening']);formJob.form_opening=true;formJob.form_context={subject:'תגר לבוטנים',message:'לבן שלי בן שנתיים יש אלרגיה לבוטנים. רוצה לקבוע תגר לבוטנים.'};formJob.messages=[];
+jobs=[formJob];await context.exports.processReferralAi(client);
+assert.equal(results.at(-1).p_action,'finish');assert.equal(results.at(-1).p_topic,'תגר לבוטנים');
+let formPayload=JSON.parse(requests.at(-1).messages[1].content);assert.equal(formPayload.form_context.message,formJob.form_context.message);
+assert.match(requests.at(-1).messages[0].content,/must never be asked again/);
+modelTopic='תגר לחלב';jobs=[formJob];const beforeBadTopic=results.length;await context.exports.processReferralAi(client);assert.equal(results.length,beforeBadTopic);
+formJob.form_opening=false;formJob.messages=[{role:'user',content:'כן תודה'}];formJob.asked=['consent_reply'];modelAction='consent_yes';jobs=[formJob];await context.exports.processReferralAi(client);assert.equal(results.at(-1).p_action,'consent_yes');assert.equal(results.at(-1).p_topic,undefined);
+console.log('PASS: form context retained, grounded opening, invented topic rejected, later consent uses original route. Model and network mocked.');

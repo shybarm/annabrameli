@@ -143,8 +143,8 @@ serve(async (req: Request): Promise<Response> => {
     // existing conversations, service hours and duplicate suppression.
     if (phone) {
       const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^0/, "972");
-      const { error: queueError } = await supabase.rpc("schedule_clinic_referral", {
-        p_phone: normalizedPhone, p_name: name, p_source: "contact_form",
+      const { error: queueError } = await supabase.rpc("schedule_clinic_contact", {
+        p_phone: normalizedPhone, p_name: name, p_subject: subject, p_message: message,
       });
       if (queueError) console.warn("contact_whatsapp_schedule_unavailable", queueError.code);
     }
