@@ -2913,28 +2913,34 @@ export type Database = {
       }
       whatsapp_outbox: {
         Row: {
+          bot_reply: boolean
           created_at: string
           error_code: string | null
           id: string
           message_id: string
+          not_before: string
           ordinal: number
           state: string
           updated_at: string
         }
         Insert: {
+          bot_reply?: boolean
           created_at?: string
           error_code?: string | null
           id?: string
           message_id: string
+          not_before?: string
           ordinal?: never
           state?: string
           updated_at?: string
         }
         Update: {
+          bot_reply?: boolean
           created_at?: string
           error_code?: string | null
           id?: string
           message_id?: string
+          not_before?: string
           ordinal?: never
           state?: string
           updated_at?: string
@@ -3133,6 +3139,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      finish_clinic_contact_ai: {
+        Args: {
+          p_action: string
+          p_claim: string
+          p_conversation: string
+          p_origin: string
+          p_topic: string
+        }
+        Returns: undefined
+      }
       finish_clinic_referral_ai: {
         Args: {
           p_action: string
@@ -3309,7 +3325,15 @@ export type Database = {
         }[]
       }
       queue_due_clinic_referrals: { Args: never; Returns: undefined }
+      queue_due_clinic_referrals_before_form_context: {
+        Args: never
+        Returns: undefined
+      }
       queue_due_clinic_referrals_before_offer: {
+        Args: never
+        Returns: undefined
+      }
+      queue_due_clinic_referrals_before_waitlist: {
         Args: never
         Returns: undefined
       }
@@ -3317,7 +3341,22 @@ export type Database = {
         Args: { p_body: string; p_conversation: string }
         Returns: string
       }
+      queue_whatsapp_text_before_hours: {
+        Args: { p_body: string; p_conversation: string }
+        Returns: string
+      }
       receive_clinic_whatsapp: {
+        Args: {
+          p_body: string
+          p_from_staff?: boolean
+          p_phone: string
+          p_provider_id: string
+          p_timestamp: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      receive_clinic_whatsapp_before_closed_notice: {
         Args: {
           p_body: string
           p_from_staff?: boolean
@@ -3428,6 +3467,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      schedule_clinic_contact: {
+        Args: {
+          p_message: string
+          p_name: string
+          p_phone: string
+          p_subject: string
+        }
+        Returns: string
+      }
       schedule_clinic_referral: {
         Args: {
           p_name: string
@@ -3437,7 +3485,29 @@ export type Database = {
         }
         Returns: string
       }
+      schedule_clinic_referral_before_closed_notice: {
+        Args: {
+          p_name: string
+          p_phone: string
+          p_request_id?: string
+          p_source: string
+        }
+        Returns: string
+      }
+      schedule_clinic_referral_before_hours: {
+        Args: {
+          p_name: string
+          p_phone: string
+          p_request_id?: string
+          p_source: string
+        }
+        Returns: string
+      }
       staff_whatsapp_action: {
+        Args: { p_action: string; p_conversation: string; p_text?: string }
+        Returns: undefined
+      }
+      staff_whatsapp_action_before_hours: {
         Args: { p_action: string; p_conversation: string; p_text?: string }
         Returns: undefined
       }
