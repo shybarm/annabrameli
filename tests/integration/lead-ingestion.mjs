@@ -29,28 +29,39 @@ assert.equal(parseWhatsAppMessage({...fixture,typeWebhook:'outgoingMessageReceiv
 const longMessage = 'נתון '.repeat(10000);
 assert.equal(parseWhatsAppMessage({...fixture,messageData:{typeMessage:'textMessage',textMessageData:{textMessage:longMessage}}}).body,longMessage);
 
-for(const url of ['http://sw-media.storage.greenapi.net/a','https://127.0.0.1/a','https://sw-media.storage.greenapi.net.evil.test/a','https://attacker@sw-media.storage.greenapi.net/a','https://sw-media.storage.greenapi.net:444/a','file:///etc/passwd']) assert.equal(approvedMediaUrl(url),null);
-for(const url of ['https://sw-media.storage.greenapi.net/a','https://sw-media.storage.yandexcloud.net/a','https://7107.media.greenapi.com/a','https://api.green-api.com/a']) assert.ok(approvedMediaUrl(url));
+for(const url of ['http://sw-media.storage.greenapi.net/a','https://127.0.0.1/a','https://sw-media.storage.greenapi.net.evil.test/a','https://attacker@sw-media.storage.greenapi.net/a','https://sw-media.storage.greenapi.net:444/a','file:///etc/passwd',
+ 'https://untrusted.fra1.digitaloceanspaces.com/a','https://do-media-7108.fra1.digitaloceanspaces.com/a','https://do-mediaout-7107.nyc3.digitaloceanspaces.com/a','https://do-media-7107.fra1.digitaloceanspaces.com.evil.test/a',
+ 'https://attacker@do-media-7107.fra1.digitaloceanspaces.com/a','http://do-mediaout-7107.fra1.digitaloceanspaces.com/a','https://do-mediaout-7107.fra1.digitaloceanspaces.com:444/a']) assert.equal(approvedMediaUrl(url),null);
+for(const url of ['https://sw-media.storage.greenapi.net/a','https://sw-media.storage.yandexcloud.net/a','https://7107.media.greenapi.com/a','https://api.green-api.com/a',
+ 'https://do-media-7107.fra1.digitaloceanspaces.com/a','https://do-mediaout-7107.fra1.digitaloceanspaces.com/a']) assert.ok(approvedMediaUrl(url));
 let requested = [];
 await assert.rejects(downloadBounded('https://7107.media.greenapi.com/a', async (url) => { requested.push(url);return new Response(null,{status:302,headers:{Location:'http://169.254.169.254/latest'}});}),/media_url_rejected/);
 assert.equal(requested.length,1);
 await assert.rejects(downloadBounded('https://7107.media.greenapi.com/a', async () => new Response('x',{headers:{'content-length':String(MAX_MEDIA_BYTES+1)}})),/media_too_large/);
 const bytes=await downloadBounded('https://7107.media.greenapi.com/a', async () => new Response(new Uint8Array([1,2,3])));
 assert.deepEqual([...bytes],[1,2,3]);
+const redirected=[];
+assert.deepEqual([...await downloadBounded('https://7107.media.greenapi.com/a',async url=>{redirected.push(url);return redirected.length===1?new Response(null,{status:302,headers:{Location:'https://do-media-7107.fra1.digitaloceanspaces.com/file'}}):new Response(new Uint8Array([4,5]));})],[4,5]);
+assert.equal(redirected[1],'https://do-media-7107.fra1.digitaloceanspaces.com/file');
+await assert.rejects(downloadBounded('https://do-mediaout-7107.fra1.digitaloceanspaces.com/a',async()=>new Response(null,{status:302,headers:{Location:'https://untrusted.fra1.digitaloceanspaces.com/file'}})),/media_url_rejected/);
 
 let rpcCalls=[],uploads=[],providerCalls=[],jobs=[];
 const mediaDb={rpc:async(name,args)=>{rpcCalls.push({name,args});return {data:name==='claim_clinic_lead_media'?jobs.shift():null,error:null};},storage:{from:bucket=>({upload:async(path,bytes,options)=>{uploads.push({bucket,path,bytes,options});return {error:null};}})}};
 jobs.push({id:'attachment-id',lead_id:'lead-id',claim:'claim-id',provider:{chat_id:'972500000001@c.us',message_id:'id',download_url:'https://evil.test/private'},mime_type:'application/pdf'});
 fakeFetch = async () => new Response(new Uint8Array([37,80,68,70]));
-const provider=async(name,args)=>{providerCalls.push({name,args});return {downloadUrl:'https://7107.media.greenapi.com/fresh.pdf'};};
+const provider=async(name,args)=>{providerCalls.push({name,args});return {downloadUrl:'https://do-media-7107.fra1.digitaloceanspaces.com/fresh.pdf'};};
 assert.deepEqual(JSON.parse(JSON.stringify(await processLeadMedia(mediaDb,provider))),{stored:1,failed:0});
 assert.equal(uploads[0].bucket,'clinic-lead-documents');assert.equal(uploads[0].path,'lead-id/attachment-id/original');
-assert.equal(providerCalls[0].name,'downloadFile');assert.equal(fetched[0][0],'https://7107.media.greenapi.com/fresh.pdf');
+assert.equal(providerCalls[0].name,'downloadFile');assert.equal(fetched[0][0],'https://do-media-7107.fra1.digitaloceanspaces.com/fresh.pdf');
 assert.equal(rpcCalls.find(x=>x.name==='finish_clinic_lead_media').args.p_storage_path,'lead-id/attachment-id/original');
 assert.equal(rpcCalls.find(x=>x.name==='finish_clinic_lead_media').args.p_file_size,4);
 assert.equal(rpcCalls.find(x=>x.name==='finish_clinic_lead_media').args.p_error,null);
+jobs.push({id:'outgoing-attachment',lead_id:'lead-id',claim:'outgoing-claim',provider:{chat_id:'972500000001@c.us',message_id:'outgoing-id',download_url:'https://do-mediaout-7107.fra1.digitaloceanspaces.com/report.pdf'},mime_type:'application/pdf'});
+assert.deepEqual(JSON.parse(JSON.stringify(await processLeadMedia(mediaDb,provider))),{stored:1,failed:0});
+assert.equal(providerCalls.length,1);assert.equal(fetched.at(-1)[0],'https://do-mediaout-7107.fra1.digitaloceanspaces.com/report.pdf');
+assert.equal(uploads.at(-1).path,'lead-id/outgoing-attachment/original');
 jobs.push({id:'oversize',lead_id:'lead-id',claim:'claim-id',provider:{},mime_type:'application/pdf',file_size:MAX_MEDIA_BYTES+1});
-await processLeadMedia(mediaDb,provider); assert.equal(uploads.length,1);
+await processLeadMedia(mediaDb,provider); assert.equal(uploads.length,2);
 assert.equal(rpcCalls.filter(x=>x.name==='finish_clinic_lead_media').at(-1).args.p_error,'media_too_large');
 assert.equal(rpcCalls.filter(x=>x.name==='finish_clinic_lead_media').at(-1).args.p_storage_path,null);
 

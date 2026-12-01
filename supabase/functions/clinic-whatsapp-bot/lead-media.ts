@@ -73,13 +73,21 @@ export async function persistWhatsAppLead(client: SupabaseClient, message: Parse
 }
 
 // Never fetch a message-supplied arbitrary URL or follow an unchecked redirect.
-// These storage hosts are documented by GREEN API's DownloadFile/media examples.
+// GREEN API documents DigitalOcean file hosting for 7XXX instances:
+// https://green-api.com/en/docs/news/2024/09/10/
+// The two exact 7107 bucket hosts below are returned by this instance's verified
+// history responses. Other DigitalOcean buckets, clusters and regions stay blocked.
+const approvedStorageHosts = new Set([
+  "sw-media.storage.greenapi.net", "sw-media.storage.yandexcloud.net",
+  "do-media-7107.fra1.digitaloceanspaces.com",
+  "do-mediaout-7107.fra1.digitaloceanspaces.com",
+]);
 export function approvedMediaUrl(value: unknown): string | null {
   try {
     const url = new URL(String(value));
     if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return null;
     const host = url.hostname.toLowerCase();
-    const approved = host === "sw-media.storage.greenapi.net" || host === "sw-media.storage.yandexcloud.net" ||
+    const approved = approvedStorageHosts.has(host) ||
       /^(?:\d+\.)?api\.green-?api\.com$/.test(host) || /^(?:\d+\.)?media\.green-?api\.com$/.test(host);
     return approved ? url.href : null;
   } catch { return null; }

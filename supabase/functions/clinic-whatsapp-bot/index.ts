@@ -45,7 +45,7 @@ async function drain() {
   }
 }
 Deno.serve(async (request) => {
-  if (request.method === "GET") return Response.json({ service: "clinic-whatsapp-bot", version: "2026-12-01-durable-leads-v1" });
+  if (request.method === "GET") return Response.json({ service: "clinic-whatsapp-bot", version: "2026-12-01-durable-leads-v2" });
   if (request.method !== "POST") return new Response(null, { status: 405 });
   if (Number(request.headers.get("content-length") || 0) > 1000000) return new Response(null, { status: 413 });
   const client = db();
