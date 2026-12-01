@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,8 +12,11 @@ const labels: Record<string,string>={reason:'סיבת הפנייה',current_appo
 const stages: Record<string,string>={human:'ממתין לצוות',completed:'השאלון הושלם',stopped:'עדכונים הופסקו',reason:'איסוף סיבת הפנייה',current_appointment:'בירור תור קיים',availability:'בירור זמינות',notice:'בירור התראה',format:'העדפת סוג ביקור'};
 const statuses: Record<string,string>={pending:'ממתינה לשליחה',processing:'בשליחה',accepted:'הועברה לשירות',sent:'נשלחה',delivered:'נמסרה',read:'נקראה',failed:'השליחה נכשלה',noAccount:'אין חשבון וואטסאפ',received:'התקבלה',cancelled:'בוטלה'};
 export default function WhatsAppInbox() {
+ const [params]=useSearchParams();
+ const requestedConversation=params.get('conversation');
  const {hasPermission}=useAuth(); const allowed=hasPermission('canEditAppointments');
  const qc=useQueryClient(); const [selected,setSelected]=useState<string|null>(null); const [search,setSearch]=useState(''); const [reply,setReply]=useState('');
+ useEffect(()=>{if(requestedConversation){setSelected(requestedConversation);setReply('');}},[requestedConversation]);
  const health=useQuery({queryKey:['clinic-whatsapp-health'],enabled:allowed,queryFn:async()=>{
   const {data,error}=await supabase.from('whatsapp_bot_settings').select('setup_state,updated_at,last_incoming_at,quota_exceeded_at').single();
   if(error)throw error; return data;
@@ -25,10 +29,14 @@ export default function WhatsAppInbox() {
   const {data,error}=await supabase.from('whatsapp_messages').select('*').eq('conversation_id',selected!).order('created_at',{ascending:false}).limit(100);
   if(error)throw error; return data.reverse();
  },refetchInterval:5000});
+ const selectedConversation=useQuery({queryKey:['clinic-whatsapp-current',selected],enabled:allowed&&!!selected,queryFn:async()=>{
+  const {data,error}=await supabase.from('whatsapp_conversations').select('*').eq('id',selected!).maybeSingle();
+  if(error)throw error;return data;
+ },refetchInterval:5000});
  const action=useMutation({mutationFn:async({id,kind,text}:{id:string;kind:string;text?:string})=>{
   const {error}=await supabase.rpc('staff_whatsapp_action',{p_conversation:id,p_action:kind,p_text:text||''}); if(error)throw error;
- },onSuccess:()=>{qc.invalidateQueries({queryKey:['clinic-whatsapp']});qc.invalidateQueries({queryKey:['clinic-whatsapp-messages']});},onError:()=>toast({title:'הפעולה לא נשמרה. נסו שוב.',variant:'destructive'})});
- const current=conversations.data?.find(c=>c.id===selected);
+ },onSuccess:()=>{qc.invalidateQueries({queryKey:['clinic-whatsapp']});qc.invalidateQueries({queryKey:['clinic-whatsapp-messages']});qc.invalidateQueries({queryKey:['clinic-whatsapp-current']});},onError:()=>toast({title:'הפעולה לא נשמרה. נסו שוב.',variant:'destructive'})});
+ const current=selectedConversation.data||conversations.data?.find(c=>c.id===selected);
  if(!allowed)return <p>אין הרשאה לצפייה בפניות המרפאה.</p>;
  return <div dir="rtl" className="space-y-4">
   <h1 className="text-2xl font-bold">הודעות וואטסאפ</h1>

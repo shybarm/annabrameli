@@ -1,4 +1,5 @@
 import {PatientConversation, mobileChatNumber} from '@/components/admin/PatientConversation';
+import { PatientLeadDocuments } from '@/components/admin/LeadDocuments';
 import { ClinicalPatientTimeline } from '@/components/admin/clinical/ClinicalPatientTimeline';
 import { useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -866,6 +867,7 @@ export default function PatientDetail() {
 
           <TabsContent value="documents">
             <div className="space-y-4">
+              <PatientLeadDocuments key={patient.id} patientId={patient.id} />
               {/* AI Summary Section */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">

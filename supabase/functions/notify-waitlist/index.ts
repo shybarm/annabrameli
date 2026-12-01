@@ -21,6 +21,8 @@ serve(async (req: Request): Promise<Response> => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== "POST") return new Response(null, { status: 405, headers: corsHeaders });
+
   try {
     const body = await req.json().catch(() => ({}));
     const name = clean(body.name, 120);
@@ -28,6 +30,8 @@ serve(async (req: Request): Promise<Response> => {
     const email = clean(body.email, 160);
     const clinicName = clean(body.clinicName, 120);
     const notes = clean(body.notes, 1000);
+    const inquiryReference = typeof body.request_id === "string" && /^[0-9a-f-]{36}$/i.test(body.request_id)
+      ? body.request_id : crypto.randomUUID();
 
     if (!name || !phone) {
       return new Response(JSON.stringify({ error: "Missing name or phone" }), {
@@ -39,12 +43,13 @@ serve(async (req: Request): Promise<Response> => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     // Basic abuse protection - 5 requests per phone per 10 minutes
-    const { data: allowed } = await supabase.rpc("check_rate_limit", {
+    const { data: allowed, error: rateError } = await supabase.rpc("check_rate_limit", {
       _identifier: phone,
       _endpoint: "notify-waitlist",
       _max_requests: 5,
       _window_seconds: 600,
     });
+    if (rateError) throw new Error("Waitlist storage unavailable");
     if (allowed === false) {
       return new Response(JSON.stringify({ error: "Too many requests" }), {
         status: 429,
@@ -52,23 +57,30 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
+    const normalizedPhone = phone.replace(/[\s()+-]/g, "").replace(/^0(?=\d{8,9}$)/, "972");
+    if (!/^9725\d{8}$/.test(normalizedPhone)) {
+      return new Response(JSON.stringify({ error: "Invalid mobile number" }), {
+        status: 400, headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
+    const { data: leadId, error: leadError } = await supabase.rpc("record_clinic_lead", {
+      p_phone: phone, p_name: name, p_email: email, p_subject: "בקשה לרשימת המתנה", p_body: notes,
+      p_channel: "waitlist", p_source_key: "waitlist-form:" + inquiryReference,
+      p_occurred_at: new Date().toISOString(),
+      p_metadata: { clinic_name: clinicName, request_id: inquiryReference },
+    });
+    if (leadError || !leadId) throw new Error("Waitlist storage unavailable");
+
     // Registration includes service follow-up; stored opt-outs and existing flows remain protected.
-    {
-      const normalizedPhone = phone.replace(/[\s()+-]/g, "").replace(/^0(?=\d{8,9}$)/, "972");
-      if (!/^9725\d{8}$/.test(normalizedPhone)) {
-        return new Response(JSON.stringify({ error: "Invalid mobile number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        });
-      }
+    try {
       const { error: registrationError } = await supabase.rpc("register_whatsapp_waitlist", {
         p_name: name,
         p_phone: normalizedPhone,
         p_clinic: "b53104e3-a21b-490b-bdc2-7636ce7d094c",
         p_start: true,
       });
-      if (registrationError) throw new Error("Waitlist registration unavailable");
-    }
+      if (registrationError) console.warn("waitlist_schedule", "unavailable_after_save");
+    } catch { console.warn("waitlist_schedule", "unavailable_after_save"); }
 
     const { data: settingsData } = await supabase
       .from("clinic_settings")
@@ -89,6 +101,8 @@ serve(async (req: Request): Promise<Response> => {
     const row = (label: string, value: string) =>
       value ? `<p style="margin:5px 0;color:#4b5563;"><strong>${label}:</strong> ${escapeHtml(value)}</p>` : "";
 
+    let notificationSent = false;
+    try {
     const emailResponse = await resend.emails.send({
       from: `${senderName} <info@ihaveallergy.com>`,
       to: Array.from(new Set([notificationEmail, COPY_TO_EMAIL].filter(Boolean))),
@@ -102,6 +116,7 @@ serve(async (req: Request): Promise<Response> => {
             ${row("דוא\u201dל", email)}
             ${row("מרפאה", clinicName)}
             ${row("הערות", notes)}
+            ${row("מזהה פנייה", inquiryReference)}
             ${row("תאריך", new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" }))}
           </div>
           <p style="color:#9ca3af; font-size:12px; margin-top:24px;">הודעה זו נשלחה אוטומטית מאתר המרפאה.</p>
@@ -109,13 +124,17 @@ serve(async (req: Request): Promise<Response> => {
       `,
     });
 
-    return new Response(JSON.stringify({ success: true, emailResponse }), {
+    notificationSent = !emailResponse.error;
+    } catch {
+      console.warn("waitlist_notification", "unavailable_after_save");
+    }
+    return new Response(JSON.stringify({ success: true, saved: true, lead_id: leadId, inquiry_reference: inquiryReference, notification_sent: notificationSent }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });
   } catch (error: any) {
-    console.error("notify-waitlist error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    console.error("notify-waitlist", "intake_failed");
+    return new Response(JSON.stringify({ error: "Waitlist storage unavailable. Please retry." }), {
       status: 500,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });

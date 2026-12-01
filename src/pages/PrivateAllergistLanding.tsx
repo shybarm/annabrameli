@@ -1,5 +1,6 @@
 import { getStoredUtm } from "@/lib/analytics";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { submissionAttempt, type SubmissionAttempt } from "@/lib/submission-attempt";
 import { ClinicDetails } from "@/components/ClinicDetails";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate } from "react-router-dom";
@@ -84,6 +85,8 @@ export default function PrivateAllergistLanding() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const attempt = useRef<SubmissionAttempt | null>(null);
+  const submissionLock = useRef(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -106,22 +109,22 @@ export default function PrivateAllergistLanding() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     setIsSubmitting(true);
 
     try {
+      const payload = {
+        name: formData.name.trim(), phone: formData.phone.trim(), email: formData.email.trim(),
+        subject: 'פנייה מעמוד אלרגולוג פרטי', message: formData.message.trim(),
+        whatsappServiceConsent: true, attribution: getStoredUtm(), source: 'allergist_private_landing',
+      };
+      attempt.current = submissionAttempt(attempt.current, payload);
       const { error } = await supabase.functions.invoke("notify-contact", {
-        body: {
-          name: formData.name.trim(),
-          phone: formData.phone.trim(),
-          whatsappServiceConsent: true, // Service follow-up is included in this form submission.
-          email: formData.email.trim(),
-          subject: "פנייה מעמוד אלרגולוג פרטי",
-          message: formData.message.trim(),
-          attribution: getStoredUtm(),
-          source: "allergist_private_landing",
-        },
+        body: { ...payload, request_id: attempt.current.id },
       });
       if (error) throw error;
+      attempt.current = null;
 
       trackEvent("contact_form_submitted", {
         event_category: "Lead",
@@ -137,6 +140,7 @@ export default function PrivateAllergistLanding() {
         variant: "destructive",
       });
     } finally {
+      submissionLock.current = false;
       setIsSubmitting(false);
     }
   };

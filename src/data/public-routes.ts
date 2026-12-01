@@ -116,6 +116,8 @@ export const MIN_SUCCESSFUL_ROUTES = 45;
  */
 export const NOINDEX_ROUTES = [
   "/admin",
+  "/admin/leads",
+  "/admin/whatsapp",
   "/admin/patients",
   "/admin/patients/new",
   "/admin/appointments",

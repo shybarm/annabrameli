@@ -29,6 +29,7 @@ const OAuthConsent = React.lazy(() => import("./pages/OAuthConsent"));
 const ResetPassword = React.lazy(() => import("./pages/ResetPassword"));
 const PatientIntake = React.lazy(() => import("./pages/PatientIntake"));
 const AdminDashboard = React.lazy(adminNavPages["/admin"]);
+const WebsiteLeads = React.lazy(adminNavPages["/admin/leads"]);
 const PatientsList = React.lazy(adminNavPages["/admin/patients"]);
 const PatientDetail = React.lazy(() => import("./pages/admin/PatientDetail"));
 const NewPatient = React.lazy(() => import("./pages/admin/NewPatient"));
@@ -241,6 +242,7 @@ const App = () => {
               {/* Admin routes */}
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
+                <Route path="leads" element={<WebsiteLeads />} />
                 <Route path="patients" element={<PatientsList />} />
                 <Route path="patients/new" element={<NewPatient />} />
                 <Route path="patients/:id" element={<PatientDetail />} />

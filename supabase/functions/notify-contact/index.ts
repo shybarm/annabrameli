@@ -26,7 +26,7 @@ serve(async (req: Request): Promise<Response> => {
   }
 
   if (req.method === "GET") {
-    return new Response(JSON.stringify({ service: "notify-contact", version: "2026-11-24-delayed-referral-v1" }), {
+    return new Response(JSON.stringify({ service: "notify-contact", version: "2026-12-01-durable-leads-v1" }), {
       status: 200, headers: { "Content-Type": "application/json", ...corsHeaders },
     });
   }
@@ -42,10 +42,14 @@ serve(async (req: Request): Promise<Response> => {
     const phone = clean(body.phone, 40);
     const email = clean(body.email, 160);
     const subject = clean(body.subject, 200);
-    const message = clean(body.message, 2000);
+    const message = clean(body.message, 100000);
     const attribution = readLeadAttribution(body);
-    const inquiryReference = crypto.randomUUID();
+    const inquiryReference = typeof body.request_id === "string" && /^[0-9a-f-]{36}$/i.test(body.request_id)
+      ? body.request_id : crypto.randomUUID();
 
+    if (typeof body.message === "string" && body.message.length > 100000) {
+      return new Response(JSON.stringify({ error: "Message is too long" }), { status: 413, headers: corsHeaders });
+    }
     if (!name || !phone) {
       return new Response(JSON.stringify({ error: "Missing name or phone" }), {
         status: 400,
@@ -59,18 +63,28 @@ serve(async (req: Request): Promise<Response> => {
     );
 
     // Basic abuse protection - 5 requests per phone per 10 minutes
-    const { data: allowed } = await supabase.rpc("check_rate_limit", {
+    const { data: allowed, error: rateError } = await supabase.rpc("check_rate_limit", {
       _identifier: phone,
       _endpoint: "notify-contact",
       _max_requests: 5,
       _window_seconds: 600,
     });
+    if (rateError) throw new Error("Contact storage unavailable");
     if (allowed === false) {
       return new Response(JSON.stringify({ error: "Too many requests" }), {
         status: 429,
         headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
+
+    // The patient's inquiry is durable before notifications or optional automation.
+    const { data: leadId, error: leadError } = await supabase.rpc("record_clinic_lead", {
+      p_phone: phone, p_name: name, p_email: email, p_subject: subject, p_body: message,
+      p_channel: "form", p_source_key: "contact-form:" + inquiryReference,
+      p_occurred_at: new Date().toISOString(),
+      p_metadata: { form_source: attribution.source, attribution, request_id: inquiryReference },
+    });
+    if (leadError || !leadId) throw new Error("Contact storage unavailable");
 
     const { data: settingsData } = await supabase
       .from("clinic_settings")
@@ -100,6 +114,8 @@ serve(async (req: Request): Promise<Response> => {
         }</p>`
         : "";
 
+    let notificationSent = false;
+    try {
     const emailResponse = await resend.emails.send({
       from: `${senderName} <info@ihaveallergy.com>`,
       to: recipients,
@@ -128,34 +144,31 @@ serve(async (req: Request): Promise<Response> => {
       `,
     });
 
-    if (emailResponse.error) {
-      console.error("notify-contact resend error:", emailResponse.error);
-      return new Response(
-        JSON.stringify({ error: "Email send failed", details: emailResponse.error }),
-        {
-          status: 502,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        },
-      );
+    notificationSent = !emailResponse.error;
+    if (!notificationSent) console.warn("notify_contact_notification", "failed_after_save");
+    } catch {
+      console.warn("notify_contact_notification", "unavailable_after_save");
     }
 
     // A submitted phone starts the service route; the scheduler preserves opt-outs,
     // existing conversations, service hours and duplicate suppression.
+    try {
     if (phone) {
       const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^0/, "972");
       const { error: queueError } = await supabase.rpc("schedule_clinic_contact", {
-        p_phone: normalizedPhone, p_name: name, p_subject: subject, p_message: message,
+        p_phone: normalizedPhone, p_name: name, p_subject: subject, p_message: message.slice(0, 2000),
       });
       if (queueError) console.warn("contact_whatsapp_schedule_unavailable", queueError.code);
     }
+    } catch { console.warn("contact_whatsapp_schedule_unavailable", "unavailable_after_save"); }
 
-    return new Response(JSON.stringify({ success: true, inquiry_reference: inquiryReference }), {
+    return new Response(JSON.stringify({ success: true, saved: true, lead_id: leadId, inquiry_reference: inquiryReference, notification_sent: notificationSent }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });
   } catch (error: any) {
-    console.error("notify-contact error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    console.error("notify-contact", "intake_failed");
+    return new Response(JSON.stringify({ error: "Contact storage unavailable. Please retry." }), {
       status: 500,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });

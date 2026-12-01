@@ -51,19 +51,19 @@ Deno.serve(async (request) => {
   }
   if (request.method !== "POST") return new Response(null, { status: 405 });
   const form = new URLSearchParams(await request.text());
+  const event = form.get("event");
   const caller = form.get("caller_id") ?? "";
-  const did = form.get("called_did") ?? "";
+  const did = form.get(event === "NOTIFY_ANSWER" ? "destination" : "called_did") ?? "";
   const start = form.get("call_start") ?? "";
   const secret = Deno.env.get("ZADARMA_API_SECRET");
 
   const token = Deno.env.get("GREEN_API_TOKEN");
-  if (!secret || !token) return new Response(null, { status: 503 });
+  if (!secret) return new Response(null, { status: 503 });
 
   const key = await crypto.subtle.importKey("raw", encode(secret), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
   const mac = await crypto.subtle.sign("HMAC", key, encode(caller + did + start));
   const signature = btoa(hex(mac));
   if (request.headers.get("Signature") !== signature) return new Response(null, { status: 403 });
-  const event = form.get("event");
   const clinicCall = did.replace(/^\+/, "") === "972555070399";
   const prompt = () =>
     Response.json({
@@ -76,6 +76,26 @@ Deno.serve(async (request) => {
       wait_dtmf: { timeout: 1, attempts: 1, maxdigits: 1, name: "clinic_done", default: "hangup" },
     });
   if (!clinicCall) return Response.json({});
+  const phone = caller.replace(/^\+/, "").replace(/^0(?=\d{8,9}$)/, "972");
+  const validPhone = /^[1-9]\d{7,14}$/.test(phone) && phone !== "972555070399";
+  const hash = hex(await crypto.subtle.digest("SHA-256", encode(JSON.stringify([caller, did, start]))));
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Every authenticated call is recorded, independently of IVR choice or WhatsApp delivery.
+  if (["NOTIFY_START", "NOTIFY_END", "NOTIFY_ANSWER", "NOTIFY_INTERNAL", "NOTIFY_IVR"].includes(event || "")) {
+    const metadata: Record<string, string> = { provider: "zadarma", event: event!, call_start: start.slice(0, 80), call_hash: hash };
+    for (const field of ["call_id", "pbx_call_id", "disposition", "duration", "call_duration", "billsec", "internal", "is_recorded", "call_id_with_rec", "last_internal", "wait_dtmf", "wait_dtmf[name]", "wait_dtmf[digits]"]) {
+      const value = form.get(field); if (value) metadata[field] = value.slice(0, 500);
+    }
+    if (!validPhone) metadata.contact_key = "call:" + hash;
+    const eventHash = hex(await crypto.subtle.digest("SHA-256", encode(JSON.stringify(metadata))));
+    const saved = await db.rpc("record_clinic_lead", {
+      p_phone: validPhone ? phone : "", p_name: "", p_email: "",
+      p_subject: "שיחה טלפונית", p_body: event === "NOTIFY_END" ? "השיחה הסתיימה" : event === "NOTIFY_START" ? "התקבלה שיחה למרפאה" : "עדכון שיחה טלפונית",
+      p_channel: "phone", p_source_key: "zadarma:" + eventHash,
+      p_occurred_at: new Date().toISOString(), p_metadata: metadata,
+    });
+    if (saved.error || !saved.data) return new Response(null, { status: 503 });
+  }
   if (event === "NOTIFY_START") {
     console.info("clinic_ivr", "greeting");
     return prompt();
@@ -103,7 +123,6 @@ Deno.serve(async (request) => {
   }
   const selected = event === "NOTIFY_IVR" && name === "clinic_menu" && digits === "1";
   const legacy = event === "NOTIFY_INTERNAL" && form.get("internal") === "101";
-  const phone = caller.replace(/^\+/, "").replace(/^0(?=\d{8,9}$)/, "972");
   if (
     (!selected && !legacy) ||
     did.replace(/^\+/, "") !== "972555070399" ||
@@ -113,8 +132,6 @@ Deno.serve(async (request) => {
   )
     return Response.json({});
 
-  const hash = hex(await crypto.subtle.digest("SHA-256", encode(JSON.stringify([caller, did, start]))));
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   // New delayed flow is activated in the database only after deployment verification.
   if (selected) {
     const { data: scheduled, error: scheduleError } = await db.rpc("schedule_clinic_referral", {
@@ -127,6 +144,7 @@ Deno.serve(async (request) => {
     }
     if (!scheduleError && scheduled !== "disabled") return Response.json({ redirect: "100" });
   }
+  if (!token) return new Response(null, { status: 503 });
   const table = db.from("clinic_call_messages");
   const { error } = await table.insert({ call_hash: hash });
   if (error?.code === "23505") {

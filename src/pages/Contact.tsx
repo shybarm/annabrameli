@@ -1,7 +1,8 @@
 import { getStoredUtm } from "@/lib/analytics";
 import { CLINIC } from "@/data/clinic";
 import { Helmet } from "react-helmet-async";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { submissionAttempt, type SubmissionAttempt } from "@/lib/submission-attempt";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, MapPin, Clock, Send, CheckCircle } from "lucide-react";
@@ -40,6 +41,8 @@ const Contact = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const attempt = useRef<SubmissionAttempt | null>(null);
+  const submissionLock = useRef(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -50,22 +53,22 @@ const Contact = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     setIsSubmitting(true);
 
     try {
+      const payload = {
+        name: formData.name.trim(), phone: formData.phone.trim(), email: formData.email.trim(),
+        subject: formData.subject.trim(), message: formData.message.trim(),
+        whatsappServiceConsent: true, attribution: getStoredUtm(), source: 'contact_form',
+      };
+      attempt.current = submissionAttempt(attempt.current, payload);
       const { error } = await supabase.functions.invoke('notify-contact', {
-        body: {
-          name: formData.name.trim(),
-          phone: formData.phone.trim(),
-          whatsappServiceConsent: true, // Service follow-up is included in this form submission.
-          email: formData.email.trim(),
-          subject: formData.subject.trim(),
-          message: formData.message.trim(),
-          attribution: getStoredUtm(),
-          source: "contact_form",
-        },
+        body: { ...payload, request_id: attempt.current.id },
       });
       if (error) throw error;
+      attempt.current = null;
 
       trackEvent('contact_form_submitted', {
         event_category: 'Lead',
@@ -85,6 +88,7 @@ const Contact = () => {
         variant: "destructive",
       });
     } finally {
+      submissionLock.current = false;
       setIsSubmitting(false);
     }
   };

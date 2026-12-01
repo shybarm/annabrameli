@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { submissionAttempt, type SubmissionAttempt } from '@/lib/submission-attempt';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { format } from 'date-fns';
@@ -76,6 +77,8 @@ export default function GuestBooking() {
   const [waitlistShown, setWaitlistShown] = useState(false);
   const [waitlistSending, setWaitlistSending] = useState(false);
   const [waitlistJoined, setWaitlistJoined] = useState(false);
+  const waitlistAttempt = useRef<SubmissionAttempt | null>(null);
+  const waitlistLock = useRef(false);
 
   useEffect(() => {
     if (step === 'appointment' && !waitlistShown) {
@@ -327,19 +330,21 @@ export default function GuestBooking() {
 
 
   const handleJoinWaitlist = async () => {
+    if (waitlistLock.current || waitlistJoined) return;
+    waitlistLock.current = true;
     setWaitlistSending(true);
     try {
+      const payload = {
+        name: `${firstName} ${lastName}`.trim(), phone: phone.trim(), email: email.trim(),
+        clinicName: selectedClinic?.name || '', notes: 'הצטרפות לרשימת המתנה מתוך דף קביעת התור',
+        whatsappConsent: true,
+      };
+      waitlistAttempt.current = submissionAttempt(waitlistAttempt.current, payload);
       const { error } = await supabase.functions.invoke('notify-waitlist', {
-        body: {
-          name: `${firstName} ${lastName}`.trim(),
-          phone,
-          email,
-          clinicName: selectedClinic?.name || '',
-          notes: 'הצטרפות לרשימת המתנה מתוך דף קביעת התור',
-          whatsappConsent: true, // Service follow-up is included in waitlist registration.
-        },
+        body: { ...payload, request_id: waitlistAttempt.current.id },
       });
       if (error) throw error;
+      waitlistAttempt.current = null;
       setWaitlistJoined(true);
       trackEvent('waitlist_joined', {
         event_category: 'Lead',
@@ -357,6 +362,7 @@ export default function GuestBooking() {
         variant: 'destructive',
       });
     } finally {
+      waitlistLock.current = false;
       setWaitlistSending(false);
     }
   };

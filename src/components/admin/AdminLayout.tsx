@@ -46,6 +46,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
+  { href: '/admin/leads', icon: Users, label: 'לידים מהאתר', requiredPermission: 'canEditAppointments' },
   { href: '/admin/whatsapp', icon: BookOpen, label: 'שיחות וואטסאפ', requiredPermission: 'canEditAppointments' },
   { href: '/admin', icon: LayoutDashboard, label: 'לוח בקרה', exact: true },
   { href: '/admin/patients', icon: Users, label: 'מטופלים', requiredPermission: 'canViewPatients' },
@@ -172,6 +173,7 @@ export default function AdminLayout() {
     if (item.adminOnly && !isAdmin) return false;
     // Permission-based items
     if (item.requiredPermission && !hasPermission(item.requiredPermission)) return false;
+    if (item.href === '/admin/leads' && !hasPermission('canViewPatients')) return false;
     return true;
   });
 
