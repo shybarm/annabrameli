@@ -529,6 +529,179 @@ export type Database = {
         }
         Relationships: []
       }
+      clinic_lead_attachments: {
+        Row: {
+          created_at: string
+          error_code: string | null
+          file_name: string
+          file_size: number | null
+          id: string
+          lead_id: string
+          message_id: string | null
+          mime_type: string
+          source_key: string
+          status: string
+          storage_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error_code?: string | null
+          file_name: string
+          file_size?: number | null
+          id?: string
+          lead_id: string
+          message_id?: string | null
+          mime_type?: string
+          source_key: string
+          status?: string
+          storage_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          error_code?: string | null
+          file_name?: string
+          file_size?: number | null
+          id?: string
+          lead_id?: string
+          message_id?: string | null
+          mime_type?: string
+          source_key?: string
+          status?: string
+          storage_path?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_lead_attachments_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clinic_lead_attachments_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_lead_events: {
+        Row: {
+          body: string
+          channel: string
+          created_at: string
+          delivery_status: string | null
+          id: string
+          lead_id: string
+          metadata: NonNullable<Json>
+          occurred_at: string
+          source_key: string
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          channel: string
+          created_at?: string
+          delivery_status?: string | null
+          id?: string
+          lead_id: string
+          metadata?: NonNullable<Json>
+          occurred_at: string
+          source_key: string
+          subject?: string
+        }
+        Update: {
+          body?: string
+          channel?: string
+          created_at?: string
+          delivery_status?: string | null
+          id?: string
+          lead_id?: string
+          metadata?: NonNullable<Json>
+          occurred_at?: string
+          source_key?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_lead_events_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_leads: {
+        Row: {
+          clinic_id: string | null
+          created_at: string
+          email: string
+          external_key: string | null
+          id: string
+          identity_conflict: boolean
+          name: string
+          patient_id: string | null
+          patient_link_mode: string
+          phone: string | null
+          status: string
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          clinic_id?: string | null
+          created_at?: string
+          email?: string
+          external_key?: string | null
+          id?: string
+          identity_conflict?: boolean
+          name?: string
+          patient_id?: string | null
+          patient_link_mode?: string
+          phone?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Update: {
+          clinic_id?: string | null
+          created_at?: string
+          email?: string
+          external_key?: string | null
+          id?: string
+          identity_conflict?: boolean
+          name?: string
+          patient_id?: string | null
+          patient_link_mode?: string
+          phone?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_leads_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clinic_leads_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinic_meet_connections: {
         Row: {
           clinic_id: string
@@ -3112,10 +3285,22 @@ export type Database = {
         Args: { _invite_code: string; _user_id: string }
         Returns: boolean
       }
+      archive_clinic_whatsapp_api_message: {
+        Args: {
+          p_body: string
+          p_phone: string
+          p_provider_id: string
+          p_status: string
+          p_timestamp: string
+          p_type: string
+        }
+        Returns: string
+      }
       attach_meet_room: {
         Args: { p_key: string; p_url: string; p_visit: string }
         Returns: undefined
       }
+      backfill_clinic_leads: { Args: Record<PropertyKey, never>; Returns: Json }
       can_access_clinic: {
         Args: { _clinic_id: string; _user_id: string }
         Returns: boolean
@@ -3128,6 +3313,7 @@ export type Database = {
         Args: { _target_user_id: string; _user_id: string }
         Returns: boolean
       }
+      can_read_clinic_lead: { Args: { p_lead: string }; Returns: boolean }
       can_view_appointments: { Args: { _user_id: string }; Returns: boolean }
       can_view_billing: { Args: { _user_id: string }; Returns: boolean }
       can_view_documents: { Args: { _user_id: string }; Returns: boolean }
@@ -3143,6 +3329,10 @@ export type Database = {
         Returns: boolean
       }
       check_team_invite_code: { Args: { _code: string }; Returns: boolean }
+      claim_clinic_lead_media: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       claim_clinic_referral_ai: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -3171,6 +3361,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      clinic_lead_patient_candidates: {
+        Args: { p_lead: string }
+        Returns: {
+          first_name: string
+          id: string
+          last_name: string
+          phone: string
+        }[]
+      }
+      clinic_lead_phone: { Args: { value: string }; Returns: string }
       clinical_document_stamp: { Args: { p_document: string }; Returns: string }
       clinical_signing_ready: {
         Args: Record<PropertyKey, never>
@@ -3238,6 +3438,16 @@ export type Database = {
           p_conversation: string
           p_origin: string
           p_topic: string
+        }
+        Returns: undefined
+      }
+      finish_clinic_lead_media: {
+        Args: {
+          p_attachment: string
+          p_claim: string
+          p_error: string
+          p_file_size: number
+          p_storage_path: string
         }
         Returns: undefined
       }
@@ -3411,6 +3621,10 @@ export type Database = {
             }
             Returns: Json
           }
+      link_clinic_lead_patient: {
+        Args: { p_lead: string; p_patient: string }
+        Returns: undefined
+      }
       pending_meet_rooms: {
         Args: { p_key: string }
         Returns: {
@@ -3519,6 +3733,20 @@ export type Database = {
         }
         Returns: Json
       }
+      record_clinic_lead: {
+        Args: {
+          p_body: string
+          p_channel: string
+          p_email: string
+          p_metadata?: Json
+          p_name: string
+          p_occurred_at: string
+          p_phone: string
+          p_source_key: string
+          p_subject: string
+        }
+        Returns: string
+      }
       record_external_invoice_payment: {
         Args: { p_invoice_id: string; p_method: string; p_reference?: string }
         Returns: undefined
@@ -3536,6 +3764,18 @@ export type Database = {
         }
         Returns: string
       }
+      register_clinic_lead_media: {
+        Args: {
+          p_file_name: string
+          p_file_size: number
+          p_lead: string
+          p_message: string
+          p_mime_type: string
+          p_provider: Json
+          p_source_key: string
+        }
+        Returns: string
+      }
       register_whatsapp_waitlist: {
         Args: {
           p_clinic: string
@@ -3544,6 +3784,10 @@ export type Database = {
           p_start?: boolean
         }
         Returns: string
+      }
+      retry_clinic_lead_media: {
+        Args: { p_attachment: string }
+        Returns: undefined
       }
       save_clinical_visit: {
         Args: {
@@ -3621,6 +3865,16 @@ export type Database = {
           meeting_url: string
           scheduled_at: string
         }[]
+      }
+      update_clinic_lead: {
+        Args: {
+          p_email: string
+          p_lead: string
+          p_name: string
+          p_status: string
+          p_subject: string
+        }
+        Returns: undefined
       }
       validate_session: {
         Args: { _session_token: string; _user_id: string }
