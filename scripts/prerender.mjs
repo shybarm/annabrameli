@@ -115,7 +115,10 @@ async function main() {
 
   for (const route of PRERENDER_ROUTES) {
     try {
-      const { html, head } = render(route);
+      const { html, head } = await render(route);
+      if (html.includes("<!--$!-->") || html.includes("<!--$?-->")) {
+        throw new Error(`Unfinished Suspense boundary in ${route}`);
+      }
       const out = injectIntoTemplate(template, route, html, head);
       writeRouteFile(route, out);
       succeeded.push(route);

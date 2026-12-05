@@ -1,5 +1,6 @@
 import React from "react";
-import { renderToString } from "react-dom/server";
+import { renderToPipeableStream } from "react-dom/server";
+import { PassThrough } from "node:stream";
 import { StaticRouter } from "react-router-dom/server";
 import { HelmetProvider, HelmetData } from "react-helmet-async";
 import App from "./App";
@@ -31,7 +32,7 @@ export interface RenderResult {
   };
 }
 
-export function render(url: string): RenderResult {
+export async function render(url: string): Promise<RenderResult> {
   // CRITICAL: A *fresh* HelmetData per render. react-helmet-async otherwise
   // falls back to a process-wide singleton, and head state accumulates across
   // routes (every route ends up with every prior route's <title>/JSON-LD).
@@ -40,13 +41,32 @@ export function render(url: string): RenderResult {
     canUseDOM?: boolean,
   ) => { context: { helmet?: any } })({}, false);
 
-  const html = renderToString(
-    <HelmetProvider context={helmetData.context as Record<string, unknown>}>
-      <StaticRouter location={url}>
-        <App />
-      </StaticRouter>
-    </HelmetProvider>
-  );
+  // Wait for lazy modules before writing static HTML. renderToString emits
+  // unfinished Suspense boundaries, which hydrateRoot reports as React #419.
+  const html = await new Promise<string>((resolve, reject) => {
+    const output = new PassThrough();
+    let result = "";
+    output.setEncoding("utf8");
+    output.on("data", (chunk: string) => { result += chunk; });
+    output.on("end", () => { clearTimeout(timeout); resolve(result); });
+    output.on("error", (error) => { clearTimeout(timeout); reject(error); });
+    const stream = renderToPipeableStream(
+      <HelmetProvider context={helmetData.context as Record<string, unknown>}>
+        <StaticRouter location={url}>
+          <App />
+        </StaticRouter>
+      </HelmetProvider>,
+      {
+        onAllReady() { stream.pipe(output); },
+        onShellError(error) { clearTimeout(timeout); reject(error); },
+        onError(error) { clearTimeout(timeout); reject(error); },
+      },
+    );
+    const timeout = setTimeout(() => {
+      stream.abort();
+      reject(new Error(`Prerender timed out: ${url}`));
+    }, 30_000);
+  });
 
   const helmet = helmetData.context.helmet;
   return {
