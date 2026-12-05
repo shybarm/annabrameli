@@ -14,7 +14,7 @@ interface ServiceCardProps {
 export const ServiceCard = ({ icon: Icon, title, description, href, delay = 0 }: ServiceCardProps) => {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={false}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.5, delay }}
@@ -32,7 +32,7 @@ export const ServiceCard = ({ icon: Icon, title, description, href, delay = 0 }:
         <p className="text-sm text-muted-foreground leading-relaxed mb-5">
           {description}
         </p>
-        <div className="flex items-center gap-2 text-primary text-sm font-medium opacity-0 group-hover:opacity-100 transition-all duration-200 translate-x-2 group-hover:translate-x-0">
+        <div className="flex items-center gap-2 text-primary text-sm font-medium transition-colors duration-200">
           <span>קרא עוד</span>
           <ArrowLeft className="w-4 h-4" />
         </div>

@@ -95,9 +95,9 @@ const AdminLayout = React.lazy(() => import("./components/admin/AdminLayout"));
 
 // Layout for public pages
 const PublicLayout = ({ children }: { children: React.ReactNode }) => (
-  <div className="min-h-screen flex flex-col">
+  <div className="clinic-public min-h-screen flex flex-col">
     <Header />
-    <main className="flex-1">{children}</main>
+    <main id="main-content" className="flex-1" tabIndex={-1}>{children}</main>
     <Footer />
     <React.Suspense fallback={null}>
       <ChatWidget />

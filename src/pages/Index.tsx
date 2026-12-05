@@ -2,11 +2,11 @@ import { CLINIC } from "@/data/clinic";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { 
-  Phone, 
-  MessageCircle, 
-  BookOpen, 
-  CheckCircle2, 
+import {
+  Phone,
+  MessageCircle,
+  BookOpen,
+  CheckCircle2,
   ArrowLeft,
   Apple,
   Wind,
@@ -189,19 +189,19 @@ const Index = () => {
       </Helmet>
 
       {/* Hero Section */}
-      <section className="relative gradient-hero overflow-hidden">
-        <div className="container-medical py-20 md:py-28 lg:py-36">
+      <section className="clinic-hero relative overflow-hidden">
+        <div className="container-medical py-12 md:py-20 lg:py-24">
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
             {/* Content */}
             <motion.div
               initial={false}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-              className="order-2 lg:order-1"
+              className="order-1 lg:order-1"
             >
               <h1 className="font-bold text-foreground leading-[1.1] mb-6">
-                מרפאת אלרגיה - ד״ר אנה ברמלי
-                <span className="block text-primary mt-3 text-[26px] md:text-[34px] lg:text-[40px]">מומחית לאלרגיה ואימונולוגיה</span>
+                ד״ר אנה ברמלי
+                <span className="block text-primary mt-3 text-[23px] md:text-[28px] lg:text-[30px]">מומחית לאלרגיה ואימונולוגיה</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground leading-relaxed mb-6 max-w-2xl">
                 מאבחנת ומטפלת באלרגיות מזון, מחלות עור אטופיות ואסתמה אלרגית, אצל ילדים ומבוגרים. כל מטופל מקבל בירור מדוקדק והתאמת תוכנית טיפול ברורה שמתאימה לו ולמשפחתו.
@@ -227,22 +227,22 @@ const Index = () => {
               initial={false}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-              className="order-1 lg:order-2 flex justify-center"
+              className="order-2 lg:order-2 flex justify-center"
             >
               <div className="relative">
-                <div className="absolute inset-0 gradient-teal rounded-3xl transform rotate-3 opacity-15 blur-sm" />
+
                 <img
                   src="/images/optimized/portrait-768.webp"
                   srcSet="/images/optimized/portrait-384.webp 384w, /images/optimized/portrait-768.webp 768w"
                   sizes="(min-width: 768px) 384px, (min-width: 640px) 320px, 288px"
                   fetchPriority="high"
                   alt="ד״ר אנה ברמלי - מומחית לאלרגיה ואימונולוגיה"
-                  className="relative w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96 object-cover rounded-3xl shadow-xl"
+                  className="clinic-portrait relative w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96 object-cover rounded-2xl"
                   loading="eager"
                   width={384}
                   height={384}
                 />
-                <div className="absolute -bottom-5 -right-5 bg-card rounded-2xl p-4 shadow-lg border border-border/60">
+                <div className="relative -mt-8 mx-4 bg-card rounded-xl p-4 shadow-lg">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-accent flex items-center justify-center">
                       <Baby className="w-5 h-5 text-primary" />
@@ -260,10 +260,10 @@ const Index = () => {
       </section>
 
       {/* Why Choose Section */}
-      <section className="section-spacing-lg bg-surface">
+      <section id="about-clinic" className="clinic-about section-spacing-lg bg-surface">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center mb-14"
@@ -282,13 +282,13 @@ const Index = () => {
               return (
                 <motion.div
                   key={index}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={false}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.08 }}
-                  className="group relative bg-card p-8 rounded-3xl border border-border/60 shadow-lg shadow-foreground/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+                  className="group relative py-6 px-2 border-t border-border"
                 >
-                  <div className="absolute top-0 right-0 w-2 h-full bg-primary/20 rounded-r-3xl" />
+
                   <div className="flex flex-col gap-5">
                     <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center group-hover:bg-primary transition-colors duration-300">
                       <Icon className="w-7 h-7 text-primary group-hover:text-primary-foreground transition-colors duration-300" />
@@ -312,7 +312,7 @@ const Index = () => {
         <div className="container-medical">
           <div className="grid md:grid-cols-3 gap-5">
             <motion.figure
-              initial={{ opacity: 0, y: 16 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               className="rounded-2xl overflow-hidden border border-border/60 bg-card"
@@ -330,7 +330,7 @@ const Index = () => {
             </motion.figure>
 
             <motion.figure
-              initial={{ opacity: 0, y: 16 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.08 }}
@@ -349,7 +349,7 @@ const Index = () => {
             </motion.figure>
 
             <motion.figure
-              initial={{ opacity: 0, y: 16 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.16 }}
@@ -372,10 +372,10 @@ const Index = () => {
 
 
       {/* Services Section */}
-      <section className="section-spacing-lg">
+      <section id="clinic-services" className="section-spacing-lg">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center mb-14"
@@ -392,7 +392,7 @@ const Index = () => {
             {services.map((service, index) => (
               <motion.div
                 key={service.title}
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: index * 0.08 }}
@@ -412,10 +412,10 @@ const Index = () => {
       </section>
 
       {/* Golden Guides Section */}
-      <section className="section-spacing-lg bg-surface-warm">
+      <section id="patient-guides" className="section-spacing-lg bg-surface-warm">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center mb-14"
@@ -432,7 +432,7 @@ const Index = () => {
             {goldenGuides.map((guide, index) => (
               <motion.div
                 key={guide.href}
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
@@ -467,7 +467,7 @@ const Index = () => {
       <section className="bg-surface-warm pb-12 md:pb-16">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
@@ -502,7 +502,7 @@ const Index = () => {
       <section className="section-spacing-lg bg-surface-warm">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center mb-14"
@@ -513,14 +513,14 @@ const Index = () => {
             </p>
           </motion.div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto">
+          <div className="grid gap-5 max-w-3xl mx-auto">
             {pressFeatures.map((item, index) => (
               <motion.a
                 key={item.href}
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.08 }}
@@ -553,7 +553,7 @@ const Index = () => {
       <section className="section-spacing-lg bg-surface">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center mb-14"
@@ -570,7 +570,7 @@ const Index = () => {
             {faqItems.map((item, index) => (
               <motion.div
                 key={index}
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
@@ -597,7 +597,7 @@ const Index = () => {
       <section className="section-spacing-lg bg-surface-warm">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center mb-14"
@@ -610,7 +610,7 @@ const Index = () => {
 
           <div className="grid md:grid-cols-3 gap-5 max-w-4xl mx-auto mb-10">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               className="bg-card rounded-2xl border border-border/60 p-6 text-center"
@@ -630,7 +630,7 @@ const Index = () => {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.08 }}
@@ -646,7 +646,7 @@ const Index = () => {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.16 }}
@@ -661,7 +661,7 @@ const Index = () => {
           </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="text-center"
@@ -680,7 +680,7 @@ const Index = () => {
       <section className="section-spacing-lg">
         <div className="container-medical">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             className="relative overflow-hidden rounded-3xl gradient-teal p-10 md:p-14 lg:p-20 text-center"

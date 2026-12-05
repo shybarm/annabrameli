@@ -2,13 +2,16 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu, X, Phone, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { trackBookAppointmentClick } from "@/lib/analytics";
 
-// Navigation links temporarily hidden - content pending review.
-// Do not delete; restore by re-adding entries to this array.
-const navLinks: { href: string; label: string; matchPrefix?: string }[] = [];
+// Link to existing homepage content; do not expose pages awaiting review.
+const navLinks: { href: string; label: string; matchPrefix?: string }[] = [
+  { href: "/#about-clinic", label: "הכירו את הרופאה" },
+  { href: "/#clinic-services", label: "תחומי טיפול" },
+  { href: "/#patient-guides", label: "מידע למטופלים" },
+  { href: "/contact", label: "יצירת קשר" },
+];
 
 export const Header = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -26,17 +29,24 @@ export const Header = () => {
 
   useEffect(() => {
     setIsOpen(false);
+    if (location.hash) {
+      const frame = requestAnimationFrame(() => {
+        document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
   }, [location]);
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
+      className={`clinic-header sticky top-0 z-50 transition-all duration-300 ${
         isScrolled
-          ? "bg-background/90 backdrop-blur-xl shadow-md border-b border-border/50"
-          : "bg-transparent"
+          ? "bg-background border-b border-border"
+          : "bg-background border-b border-border/50"
       }`}
     >
-      <nav className="container-medical">
+      <a href="#main-content" className="clinic-skip-link">דילוג לתוכן</a>
+      <nav className="container-medical" aria-label="ניווט ראשי">
         <div className="flex items-center justify-between h-[72px]">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group">
@@ -60,6 +70,7 @@ export const Header = () => {
               <Link
                 key={link.href}
                 to={link.href}
+                onClick={() => setIsOpen(false)}
                 className={`relative px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
                   location.pathname === link.href || (link.matchPrefix && location.pathname.startsWith(link.matchPrefix))
                     ? "text-primary bg-accent"
@@ -99,20 +110,21 @@ export const Header = () => {
           {/* Mobile Menu Button */}
           <button
             onClick={() => setIsOpen(!isOpen)}
+            onKeyDown={(event) => { if (event.key === "Escape") setIsOpen(false); }}
             className="lg:hidden p-2.5 rounded-xl hover:bg-muted transition-colors"
-            aria-label="תפריט"
+            aria-label={isOpen ? "סגירת תפריט" : "פתיחת תפריט"}
+            aria-expanded={isOpen}
+            aria-controls="clinic-mobile-nav"
           >
             {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
 
         {/* Mobile Navigation */}
-        <AnimatePresence>
+
           {isOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
+            <div
+              id="clinic-mobile-nav"
               className="lg:hidden overflow-hidden"
             >
               <div className="py-4 border-t border-border/50 space-y-1">
@@ -120,6 +132,7 @@ export const Header = () => {
                   <Link
                     key={link.href}
                     to={link.href}
+                onClick={() => setIsOpen(false)}
                     className={`block px-4 py-3 rounded-xl text-base font-medium transition-colors ${
                       location.pathname === link.href || (link.matchPrefix && location.pathname.startsWith(link.matchPrefix))
                         ? "bg-accent text-accent-foreground"
@@ -153,9 +166,9 @@ export const Header = () => {
                   </Button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
+
       </nav>
     </header>
   );
