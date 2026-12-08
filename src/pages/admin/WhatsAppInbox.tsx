@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -21,14 +21,18 @@ export default function WhatsAppInbox() {
   const {data,error}=await supabase.from('whatsapp_bot_settings').select('setup_state,updated_at,last_incoming_at,quota_exceeded_at').single();
   if(error)throw error; return data;
  },refetchInterval:10000});
- const conversations=useQuery({queryKey:['clinic-whatsapp'],enabled:allowed,queryFn:async()=>{
-  const {data,error}=await supabase.from('whatsapp_conversations').select('*').order('updated_at',{ascending:false}).limit(200);
+ const conversations=useInfiniteQuery({queryKey:['clinic-whatsapp'],enabled:allowed,initialPageParam:null as {time:string;id:string}|null,queryFn:async({pageParam})=>{
+  let query= supabase.from('whatsapp_conversations').select('*').order('updated_at',{ascending:false}).order('id',{ascending:false}).limit(200);
+  if(pageParam) query=query.or(`updated_at.lt.${pageParam.time},and(updated_at.eq.${pageParam.time},id.lt.${pageParam.id})`);
+  const {data,error}=await query;
   if(error)throw error; return data;
- },refetchInterval:5000});
- const messages=useQuery({queryKey:['clinic-whatsapp-messages',selected],enabled:allowed&&!!selected,queryFn:async()=>{
-  const {data,error}=await supabase.from('whatsapp_messages').select('*').eq('conversation_id',selected!).order('created_at',{ascending:false}).limit(100);
-  if(error)throw error; return data.reverse();
- },refetchInterval:5000});
+ },getNextPageParam:page=>page.length===200?{time:page[page.length-1].updated_at,id:page[page.length-1].id}:undefined,refetchInterval:5000});
+ const messages=useInfiniteQuery({queryKey:['clinic-whatsapp-messages',selected],enabled:allowed&&!!selected,initialPageParam:null as {time:string;id:string}|null,queryFn:async({pageParam})=>{
+  let query= supabase.from('whatsapp_messages').select('*').eq('conversation_id',selected!).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
+  if(pageParam) query=query.or(`created_at.lt.${pageParam.time},and(created_at.eq.${pageParam.time},id.lt.${pageParam.id})`);
+  const {data,error}=await query;
+  if(error)throw error; return data;
+ },getNextPageParam:page=>page.length===100?{time:page[page.length-1].created_at,id:page[page.length-1].id}:undefined,refetchInterval:5000});
  const selectedConversation=useQuery({queryKey:['clinic-whatsapp-current',selected],enabled:allowed&&!!selected,queryFn:async()=>{
   const {data,error}=await supabase.from('whatsapp_conversations').select('*').eq('id',selected!).maybeSingle();
   if(error)throw error;return data;
@@ -36,7 +40,9 @@ export default function WhatsAppInbox() {
  const action=useMutation({mutationFn:async({id,kind,text}:{id:string;kind:string;text?:string})=>{
   const {error}=await supabase.rpc('staff_whatsapp_action',{p_conversation:id,p_action:kind,p_text:text||''}); if(error)throw error;
  },onSuccess:()=>{qc.invalidateQueries({queryKey:['clinic-whatsapp']});qc.invalidateQueries({queryKey:['clinic-whatsapp-messages']});qc.invalidateQueries({queryKey:['clinic-whatsapp-current']});},onError:()=>toast({title:'הפעולה לא נשמרה. נסו שוב.',variant:'destructive'})});
- const current=selectedConversation.data||conversations.data?.find(c=>c.id===selected);
+ const threads=conversations.data?.pages.flat();
+ const history=messages.data?.pages.flat().reverse();
+ const current=selectedConversation.data||threads?.find(c=>c.id===selected);
  if(!allowed)return <p>אין הרשאה לצפייה בפניות המרפאה.</p>;
  return <div dir="rtl" className="space-y-4">
   <h1 className="text-2xl font-bold">הודעות וואטסאפ</h1>
@@ -47,11 +53,12 @@ export default function WhatsAppInbox() {
   <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
    <aside className="space-y-2"><Input placeholder="חיפוש לפי שם או טלפון" value={search} onChange={e=>setSearch(e.target.value)}/>
     {conversations.isPending&&<p>טוען פניות…</p>}
-    {conversations.data?.filter(c=>(c.name+' '+c.phone).includes(search)).map(c=><button key={c.id} onClick={()=>{setSelected(c.id);setReply('');action.mutate({id:c.id,kind:'read'});}} className={'w-full rounded-lg border p-3 text-right '+(selected===c.id?'bg-muted':'bg-white')}>
+    {threads?.filter(c=>(c.name+' '+c.phone).includes(search)).map(c=><button key={c.id} onClick={()=>{setSelected(c.id);setReply('');action.mutate({id:c.id,kind:'read'});}} className={'w-full rounded-lg border p-3 text-right '+(selected===c.id?'bg-muted':'bg-white')}>
      <strong>{c.name||c.phone}</strong>{c.unread&&<span className="mr-2 text-primary">● חדש</span>}
      <p dir="ltr" className="text-right text-sm">{c.phone}</p><p className="text-sm">{stages[c.bot_stage]||c.bot_stage} · {c.source==='waitlist'?'רשימת המתנה':'פנייה בוואטסאפ'}</p>
     </button>)}
-    {conversations.data?.length===0&&<p>עדיין אין פניות.</p>}
+    {threads?.length===0&&<p>עדיין אין פניות.</p>}
+    {conversations.hasNextPage&&<Button variant="outline" disabled={conversations.isFetching} onClick={()=>conversations.fetchNextPage()}>טעינת שיחות נוספות</Button>}
    </aside>
    <section className="space-y-4">{current?<>
     <div className="rounded-lg border bg-white p-4 space-y-3"><h2 className="font-bold">סיכום הפנייה: {current.name||current.phone}</h2>
@@ -61,8 +68,9 @@ export default function WhatsAppInbox() {
      <Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate({id:current.id,kind:'pause'})}>סימון להמשך טיפול הצוות</Button>
     </div>
     <div className="max-h-[500px] overflow-auto space-y-3 rounded-lg border p-4 bg-white">
+     {messages.hasNextPage&&<Button variant="outline" disabled={messages.isFetching} onClick={()=>messages.fetchNextPage()}>טעינת הודעות קודמות</Button>}
      {messages.isError&&<p role="alert">לא ניתן לטעון הודעות.</p>}
-     {messages.data?.map(m=><div key={m.id} className={'rounded-lg p-3 '+(m.direction==='incoming'?'bg-muted':'bg-primary/10')}>
+     {history?.map(m=><div key={m.id} className={'rounded-lg p-3 '+(m.direction==='incoming'?'bg-muted':'bg-primary/10')}>
       <p className="text-xs text-muted-foreground">{m.direction==='incoming'?'פונה':'המרפאה'} · {new Date(m.created_at).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'})} · {statuses[m.status]||m.status}</p>
       <p className="whitespace-pre-wrap break-words">{m.body}</p>
      </div>)}
