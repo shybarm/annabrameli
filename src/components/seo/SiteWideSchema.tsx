@@ -1,4 +1,4 @@
-import { CLINIC_POSTAL_ADDRESS, CLINIC_OPENING_HOURS } from "@/data/clinic";
+import { CLINIC, CLINIC_POSTAL_ADDRESS, CLINIC_OPENING_HOURS } from "@/data/clinic";
 import { Helmet } from "react-helmet-async";
 
 /**
@@ -15,7 +15,7 @@ export const SiteWideSchema = () => {
     logo: "https://ihaveallergy.com/og-logo.png?v=6",
     image: "https://ihaveallergy.com/og-logo.png?v=6",
     email: "info@drbrameli.co.il",
-    telephone: "+972-52-591-6393",
+    telephone: CLINIC.phoneE164,
     address: CLINIC_POSTAL_ADDRESS,
     openingHoursSpecification: CLINIC_OPENING_HOURS,
     // External institute and author profiles describe the physician, not this clinic.

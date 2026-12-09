@@ -42,7 +42,7 @@ const physicianSchema = {
   description: "ד״ר אנה ברמלי היא רופאת אלרגיה ואלרגולוגית בקליניקה פרטית בישראל. מומחית באבחון וטיפול באלרגיות מזון ועונתיות, בדיקות IgE ואימונותרפיה.",
   medicalSpecialty: [{ "@type": "MedicalSpecialty", name: "Allergy and Immunology" }, "https://schema.org/Pediatric"],
   url: "https://ihaveallergy.com/dr-anna-brameli",
-  telephone: "+972-52-591-6393",
+  telephone: CLINIC.phoneE164,
   address: CLINIC_POSTAL_ADDRESS,
   openingHoursSpecification: CLINIC_OPENING_HOURS,
   image: "https://ihaveallergy.com/og-logo.png?v=6",
@@ -71,7 +71,7 @@ const localBusinessSchema = {
   "@type": "MedicalBusiness",
   name: "קליניקת ד״ר אנה ברמלי - אלרגיה ואימונולוגיה",
   url: "https://ihaveallergy.com",
-  telephone: "+972-52-591-6393",
+  telephone: CLINIC.phoneE164,
   address: CLINIC_POSTAL_ADDRESS,
   openingHoursSpecification: CLINIC_OPENING_HOURS,
 };

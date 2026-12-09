@@ -620,12 +620,12 @@ const Index = () => {
               </div>
               <h3 className="text-base font-semibold text-foreground mb-1">טלפון</h3>
               <a
-                href="tel:+972555070399"
-                onClick={() => trackPhoneClick("homepage_contact", "+972555070399")}
+                href={`tel:${CLINIC.phoneE164}`}
+                onClick={() => trackPhoneClick("homepage_contact", CLINIC.phoneE164)}
                 className="text-primary hover:underline"
                 dir="ltr"
               >
-                055-507-0399
+                {CLINIC.phone}
               </a>
             </motion.div>
 

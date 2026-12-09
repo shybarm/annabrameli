@@ -1,3 +1,4 @@
+import { CLINIC } from '@/data/clinic';
 import { useState, useRef, useEffect } from 'react';
 import { submissionAttempt, type SubmissionAttempt } from '@/lib/submission-attempt';
 import { useNavigate, Link } from 'react-router-dom';
@@ -370,7 +371,7 @@ export default function GuestBooking() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-medical-50 to-white py-8 px-4" dir="rtl">
       <Helmet>
-        <title>קביעת תור לאלרגולוג ילדים פרטי בהוד השרון | ד״ר אנה ברמלי</title>
+        <title>קביעת תור לרופאת אלרגיה לילדים ולמבוגרים בהוד השרון | ד״ר אנה ברמלי</title>
         <meta
           name="description"
           content="בקשת תור לייעוץ אלרגיה פרטי לילדים ולמבוגרים אצל ד״ר אנה ברמלי בהוד השרון. השאירו פרטים או הצטרפו לרשימת ההמתנה."
@@ -379,7 +380,7 @@ export default function GuestBooking() {
         <meta name="robots" content="index, follow" />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://ihaveallergy.com/book" />
-        <meta property="og:title" content="קביעת תור לאלרגולוג ילדים פרטי בהוד השרון" />
+        <meta property="og:title" content="קביעת תור לרופאת אלרגיה לילדים ולמבוגרים בהוד השרון" />
         <meta property="og:description" content="בקשת תור לייעוץ אלרגיה פרטי לילדים ולמבוגרים בהוד השרון." />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:image" content="https://ihaveallergy.com/og-logo.png?v=6" />
@@ -395,14 +396,16 @@ export default function GuestBooking() {
             <Stethoscope className="h-8 w-8 text-medical-600" />
             <h1 className="text-2xl font-bold text-medical-800">קביעת תור לייעוץ אלרגיה פרטי</h1>
           </div>
-          <p className="text-muted-foreground">ד״ר אנה ברמלי - רופאת ילדים ואלרגולוגית, הוד השרון</p>
+          <p className="text-muted-foreground">ד״ר אנה ברמלי מקבלת ילדים ומבוגרים במרפאה הפרטית ב{CLINIC.address}.</p>
+          <p className="text-muted-foreground">נכון להיום אין למרפאה הסדר עם קופות החולים.</p>
+          <p className="mt-2">לתיאום תור בטלפון: <a href={`tel:${CLINIC.phoneE164}`} dir="ltr" className="text-medical-700 underline">{CLINIC.phone}</a></p>
         </div>
 
         {/* Trust + clarity block - what this is, what to bring, when ER instead */}
         <div className="mb-6 rounded-xl border border-medical-200 bg-white/70 p-4 text-sm leading-relaxed text-foreground space-y-3">
           <div>
             <p className="font-semibold mb-1">מה כולל הביקור</p>
-            <p className="text-muted-foreground">ייעוץ פרטי לאלרגיות ילדים: אנמנזה מפורטת, תבחיני עור (Skin Prick) במידת הצורך, פענוח בדיקות IgE קודמות, ותכנית טיפול כתובה - הכול בביקור אחד של כ-45 דקות במרפאה בהוד השרון.</p>
+            <p className="text-muted-foreground">הביקור כולל שיחה על התסמינים והרקע הרפואי, תבחיני עור (Skin Prick) במידת הצורך, פענוח בדיקות IgE קודמות, ותכנית טיפול כתובה - הכול בביקור אחד של כ-45 דקות במרפאה בהוד השרון.</p>
           </div>
           <div>
             <p className="font-semibold mb-1">מה להביא</p>

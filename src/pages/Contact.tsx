@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { submissionAttempt, type SubmissionAttempt } from "@/lib/submission-attempt";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Mail, MapPin, Clock, Send, CheckCircle } from "lucide-react";
+import { Phone, Mail, MapPin, Clock, Send, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +17,12 @@ import { trackEvent } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
 
 const contactInfo = [
+  {
+    icon: Phone,
+    title: "טלפון המרפאה",
+    value: CLINIC.phone,
+    href: `tel:${CLINIC.phoneE164}`,
+  },
   {
     icon: Mail,
     title: "דוא״ל",
@@ -270,7 +276,7 @@ const Contact = () => {
                       <div>
                         <p className="text-xs text-muted-foreground">{item.title}</p>
                         <p className="text-foreground font-medium group-hover:text-primary transition-colors">
-                          {item.value}
+                          <bdi>{item.value}</bdi>
                         </p>
                       </div>
                     </a>

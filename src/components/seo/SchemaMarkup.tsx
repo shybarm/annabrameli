@@ -1,4 +1,4 @@
-import { CLINIC_POSTAL_ADDRESS, CLINIC_OPENING_HOURS, CLINIC_SERVICES } from "@/data/clinic";
+import { CLINIC, CLINIC_POSTAL_ADDRESS, CLINIC_OPENING_HOURS, CLINIC_SERVICES } from "@/data/clinic";
 import { Helmet } from "react-helmet-async";
 
 interface SchemaMarkupProps {
@@ -13,7 +13,7 @@ export const SchemaMarkup = ({ type = "physician" }: SchemaMarkupProps) => {
     "image": "https://ihaveallergy.com/og-logo.png?v=6",
     "@id": "https://ihaveallergy.com/dr-anna-brameli#physician",
     "url": "https://ihaveallergy.com",
-    "telephone": "+972-52-591-6393",
+    "telephone": CLINIC.phoneE164,
     "address": CLINIC_POSTAL_ADDRESS,
     "openingHoursSpecification": CLINIC_OPENING_HOURS,
     "availableService": CLINIC_SERVICES.map(name => ({ "@type": "MedicalProcedure", name })),

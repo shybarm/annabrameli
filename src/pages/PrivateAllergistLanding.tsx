@@ -205,7 +205,7 @@ export default function PrivateAllergistLanding() {
                   <a href="#contact-form">השאירו פרטים</a>
                 </Button>
               </div>
-              <p className="mt-4 text-sm text-muted-foreground">הייעוץ מתקיים בתיאום מראש.</p>
+              <p className="mt-4 text-sm text-muted-foreground">הייעוץ פרטי ובתיאום מראש. נכון להיום אין למרפאה הסדר עם קופות החולים.</p>
               <p className="mt-2 text-sm text-muted-foreground">המרפאה בהוד השרון משרתת גם משפחות מאזור המרכז והשרון. <Link to="/allergist-central-sharon" className="font-medium text-primary hover:underline">מידע על אזורי השירות</Link></p>
               <nav aria-label="מידע לפני ייעוץ אלרגיה פרטי" className="mt-5 rounded-xl border border-primary/15 bg-card/70 p-4 text-sm">
                 <p className="mb-2 font-medium text-foreground">לפני שקובעים: מידע על הבירור והעלות</p>
