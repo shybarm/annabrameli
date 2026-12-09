@@ -15,6 +15,9 @@ http://www.ihaveallergy.com/*    https://ihaveallergy.com/:splat    301!
 https://www.ihaveallergy.com/*   https://ihaveallergy.com/:splat    301!
 http://ihaveallergy.com/*        https://ihaveallergy.com/:splat    301!
 
+/desensitization                 /food-desensitization    301!
+/desensitization/                /food-desensitization    301!
+
 # ── Public SPA routes (served via index.html with 200) ──
 /                               /index.html   200
 /about                          /index.html   200

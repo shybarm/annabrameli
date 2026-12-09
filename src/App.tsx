@@ -189,6 +189,7 @@ const App = () => {
               <Route path="/guides/בדיקות-אלרגיה-ילדים-ישראל" element={<PublicLayout><GoldenGuideTesting /></PublicLayout>} />
               <Route path="/guides/אלרגיה-מדריך-מקיף" element={<PublicLayout><AllergyPillar /></PublicLayout>} />
               <Route path="/אלרגיה-בילדים-מדריך-מלא" element={<PublicLayout><AllergyChildrenGuide /></PublicLayout>} />
+              <Route path="/desensitization" element={<Navigate to="/food-desensitization" replace />} />
               <Route path="/food-desensitization" element={<PublicLayout><FoodDesensitization /></PublicLayout>} />
 
               {/* Knowledge satellite articles */}

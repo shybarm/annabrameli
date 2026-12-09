@@ -156,6 +156,8 @@ const faqSchema = {
   })),
 };
 
+const HOME_TITLE = "ד״ר אנה ברמלי | רופאת אלרגיה לילדים ולמבוגרים";
+
 const Index = () => {
   const { getSection } = usePageContent('homepage');
 
@@ -171,16 +173,16 @@ const Index = () => {
   return (
     <>
       <Helmet>
-        <title>ד״ר אנה ברמלי | מומחית לאלרגיה ואימונולוגיה</title>
+        <title>{HOME_TITLE}</title>
         <meta name="description" content="ד״ר אנה ברמלי, מומחית לאלרגיה ואימונולוגיה בהוד השרון. אבחון וטיפול באלרגיה למזון, אסתמה, נזלת אלרגית, אלרגיה לתרופות ואנפילקסיס - לילדים ולמבוגרים." />
         <meta property="og:description" content="מרפאת אלרגיה פרטית של ד״ר אנה ברמלי בהוד השרון. אבחון וטיפול באלרגיות, אסתמה ואימונותרפיה - לילדים ולמבוגרים." />
         <link rel="canonical" href="https://ihaveallergy.com/" />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://ihaveallergy.com/" />
-        <meta property="og:title" content="ד״ר אנה ברמלי | מומחית לאלרגיה ואימונולוגיה" />
+        <meta property="og:title" content={HOME_TITLE} />
         <meta property="og:image" content="https://ihaveallergy.com/og-logo.png?v=6" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="ד״ר אנה ברמלי | מומחית לאלרגיה ואימונולוגיה" />
+        <meta name="twitter:title" content={HOME_TITLE} />
         <meta name="twitter:image" content="https://ihaveallergy.com/og-logo.png?v=6" />
       </Helmet>
       <SchemaMarkup type="physician" />
