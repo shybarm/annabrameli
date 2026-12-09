@@ -31,10 +31,9 @@ const contactInfo = [
   },
   {
     icon: MapPin,
-    title: "כתובת",
+    title: "כרטיס המרפאה במפות Google",
     value: CLINIC.address,
     href: CLINIC.mapsUrl,
-
   },
 ];
 

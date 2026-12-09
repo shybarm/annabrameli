@@ -10,7 +10,7 @@ export const CLINIC = {
   phoneE164: "+972555070399",
   hoursLabel: "ראשון, שני וחמישי, 16:30-21:00",
   accessLabel: "כניסה ושירותים נגישים; חניה זמינה",
-  mapsUrl: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("הטווס 3 הוד השרון"),
+  mapsUrl: "https://g.page/r/CfTaOxAB2XlhEAE",
   mapsEmbedUrl: "https://www.google.com/maps?q=" + encodeURIComponent("הטווס 3 הוד השרון") + "&output=embed",
 } as const;
 
