@@ -89,6 +89,7 @@ import AllergyChildrenGuide from "./pages/AllergyChildrenGuide";
 import FoodDesensitization from "./pages/FoodDesensitization";
 const GeoOptimizationPage = React.lazy(adminNavPages["/admin/geo"]);
 import PrivateAllergistLanding from "./pages/PrivateAllergistLanding";
+import ClinicaTelAviv from "./pages/ClinicaTelAviv";
 import RegionalAllergist from "./pages/RegionalAllergist";
 
 const AdminLayout = React.lazy(() => import("./components/admin/AdminLayout"));
@@ -147,6 +148,7 @@ function useCleanPlatformMeta() {
 }
 
 const App = () => {
+  const clinicaRoute = useMatch("/clinica-tel-aviv");
   const adminRoute = useMatch("/admin/*");
   useCleanPlatformMeta();
   return (
@@ -161,7 +163,7 @@ const App = () => {
           <AccessibilityMenu />
           <>
 
-            <SiteWideSchema />
+            {!clinicaRoute && <SiteWideSchema />}
             <AnalyticsRouteTracker />
             <RouteScrollReset />
             <React.Suspense fallback={<div className="min-h-[40vh]" aria-busy="true" />}>
@@ -170,6 +172,7 @@ const App = () => {
               <Route path="/" element={<PublicLayout><Index /></PublicLayout>} />
               <Route path="/about" element={<PublicLayout><About /></PublicLayout>} />
               <Route path="/services" element={<PublicLayout><Services /></PublicLayout>} />
+              <Route path="/clinica-tel-aviv" element={<ClinicaTelAviv />} />
               <Route path="/allergist-private" element={<PublicLayout><PrivateAllergistLanding /></PublicLayout>} />
               <Route path="/allergist-central-sharon" element={<PublicLayout><RegionalAllergist /></PublicLayout>} />
               <Route path="/updates" element={<PublicLayout><Updates /></PublicLayout>} />

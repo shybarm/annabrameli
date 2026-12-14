@@ -19,6 +19,7 @@ export const STATIC_PUBLIC_ROUTES = [
   "/about",
   "/services",
   "/allergist-private",
+  "/clinica-tel-aviv",
   "/allergist-central-sharon",
   "/dr-anna-brameli",
   "/faq",
@@ -151,6 +152,7 @@ export const NOINDEX_ROUTES = [
  * the medical content.
  */
 export const SITEMAP_EXCLUDED = new Set<string>([
+  "/clinica-tel-aviv",
   "/privacy",
   "/accessibility",
   "/security",

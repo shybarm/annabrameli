@@ -11,6 +11,8 @@ const isClinicNumber = (value: string) => /^(0555070399|972555070399)$/.test(val
  */
 export function startWebsiteCallTracking(): (() => void) | undefined {
   if (typeof window === "undefined" || !publicPath(window.location.pathname) || !window.gtag) return;
+  // This landing page has a dedicated IVR and must never inherit the original DID.
+  if (publicPath(window.location.pathname) === "/clinica-tel-aviv") return;
   let active = true;
   let forwarded: { display: string; dial: string } | undefined;
   const links = new Map<HTMLAnchorElement, string>();

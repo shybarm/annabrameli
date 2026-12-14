@@ -23,6 +23,7 @@ const MANIFEST = join(DIST_DIR, "prerendered-routes.json");
 // Legal/boilerplate pages: public and crawlable, but kept out of the sitemap
 // so they do not compete with medical content for crawl attention.
 const EXCLUDED = new Set([
+  "/clinica-tel-aviv",
   "/privacy",
   "/accessibility",
   "/security",
