@@ -2,9 +2,9 @@ import { Helmet } from "react-helmet-async";
 import { MapPin, Phone } from "lucide-react";
 import { trackPhoneClick } from "@/lib/analytics";
 
-// A dedicated incoming number distinguishes these calls at the switchboard.
+// The shared line is shown only after the coordinated launch.
 const number = import.meta.env.VITE_CLINICA_CALLBACK_DID || "";
-const ready = /^972[2-9]\d{7,8}$/.test(number) && number !== "972555070399";
+const ready = number === "972555070399" && import.meta.env.VITE_CLINICA_SHARED_MENU_ENABLED === "true";
 
 export default function ClinicaTelAviv() {
   return (
@@ -29,7 +29,7 @@ export default function ClinicaTelAviv() {
         <section className="mt-8 rounded-2xl border border-teal-900/15 bg-white p-6 sm:p-9">
           <h2 className="text-2xl font-semibold">שיחה חוזרת משרון, מזכירת המרפאה</h2>
           {ready ? <>
-            <p className="my-4 max-w-xl leading-7">התקשרו והקישו 1 בתפריט הקולי. תקבלו הודעת וואטסאפ שבה תוכלו לציין את שמכם ומתי נוח לדבר. שרון תחזור אליכם בטלפון לתיאום.</p>
+            <p className="my-4 max-w-xl leading-7">התקשרו והקישו 1 בתפריט הקולי. תקבלו הודעת וואטסאפ שבה תוכלו לציין למי מיועד הייעוץ ומה סיבת הפנייה.</p>
             <a className="inline-flex items-center gap-3 rounded-lg bg-teal-800 px-6 py-3 font-semibold text-white" href={`tel:+${number}`} onClick={() => trackPhoneClick("clinica_tel_aviv", "+" + number)}>
               <Phone size={18} aria-hidden="true" />חיוג לבקשת שיחה חוזרת
             </a>
