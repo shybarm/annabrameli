@@ -1,4 +1,3 @@
-/// <reference types="node" />
 import React from "react";
 import { renderToPipeableStream } from "react-dom/server";
 import { PassThrough } from "node:stream";
