@@ -65,27 +65,31 @@ Deno.serve(async (request) => {
   const signature = btoa(hex(mac));
   if (request.headers.get("Signature") !== signature) return new Response(null, { status: 403 });
   const clinicCall = did.replace(/^\+/, "") === "972555070399";
-  const prompt = () =>
-    Response.json({
-      ivr_play: "6b01cd5bc4a32095b3051281",
-      wait_dtmf: { timeout: 5, attempts: 1, maxdigits: 1, name: "clinic_menu", default: "100" },
-    });
-  const confirmed = () =>
-    Response.json({
-      ivr_play: "6b006479ffb473b1760f388a",
-      wait_dtmf: { timeout: 1, attempts: 1, maxdigits: 1, name: "clinic_done", default: "hangup" },
-    });
   if (!clinicCall) return Response.json({});
+  // Owner-line preview only. The signed caller and destination have already been verified.
   const phone = caller.replace(/^\+/, "").replace(/^0(?=\d{8,9}$)/, "972");
+  const clinicaCall = phone === "972525916393";
+  const menuAudio = "6b20d52ed742b0e7390974fa";
+  const transferAudio = "6b20d53341da49611c04c169";
+  const acceptedAudio = "6b20d538f51501938004e5a8";
+  const prompt = () => Response.json({
+    ivr_play: clinicaCall ? menuAudio : "6b01cd5bc4a32095b3051281",
+    wait_dtmf: { timeout: 5, attempts: 1, maxdigits: 1, name: clinicaCall ? "clinica_menu" : "clinic_menu", default: "100" },
+  });
+  const confirmed = () => Response.json({
+    ivr_play: clinicaCall ? acceptedAudio : "6b006479ffb473b1760f388a",
+    wait_dtmf: { timeout: 1, attempts: 1, maxdigits: 1, name: "clinic_done", default: "hangup" },
+  });
   const validPhone = /^[1-9]\d{7,14}$/.test(phone) && phone !== "972555070399";
   const hash = hex(await crypto.subtle.digest("SHA-256", encode(JSON.stringify([caller, did, start]))));
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   // Every authenticated call is recorded, independently of IVR choice or WhatsApp delivery.
-  if (["NOTIFY_START", "NOTIFY_END", "NOTIFY_ANSWER", "NOTIFY_INTERNAL", "NOTIFY_IVR"].includes(event || "")) {
+  if (clinicCall && ["NOTIFY_START", "NOTIFY_END", "NOTIFY_ANSWER", "NOTIFY_INTERNAL", "NOTIFY_IVR"].includes(event || "")) {
     const metadata: Record<string, string> = { provider: "zadarma", event: event!, call_start: start.slice(0, 80), call_hash: hash };
     for (const field of ["call_id", "pbx_call_id", "disposition", "duration", "call_duration", "billsec", "internal", "is_recorded", "call_id_with_rec", "last_internal", "wait_dtmf", "wait_dtmf[name]", "wait_dtmf[digits]"]) {
       const value = form.get(field); if (value) metadata[field] = value.slice(0, 500);
     }
+    if (clinicaCall) metadata.verification = "owner_ivr_preview";
     if (!validPhone) metadata.contact_key = "call:" + hash;
     const eventHash = hex(await crypto.subtle.digest("SHA-256", encode(JSON.stringify(metadata))));
     const saved = await db.rpc("record_clinic_lead", {
@@ -107,8 +111,8 @@ Deno.serve(async (request) => {
     /* Form fields handled below. */
   }
   const name = choice.name ?? form.get("wait_dtmf[name]");
-  const digits = choice.digits ?? form.get("wait_dtmf[digits]");
-  const defaultBehaviour = choice.default_behaviour ?? form.get("wait_dtmf[default_behaviour]");
+  const digits = String(choice.digits ?? form.get("wait_dtmf[digits]") ?? "");
+  const defaultBehaviour = String(choice.default_behaviour ?? form.get("wait_dtmf[default_behaviour]") ?? "");
   if (event === "NOTIFY_IVR")
     console.info(
       "clinic_ivr",
@@ -118,6 +122,21 @@ Deno.serve(async (request) => {
     );
   if (event === "NOTIFY_IVR" && defaultBehaviour === "1") return Response.json({});
   if (event === "NOTIFY_IVR" && name === "clinic_done") return Response.json({ hangup: 1 });
+  if (clinicaCall) {
+    if (event !== "NOTIFY_IVR") return Response.json({});
+    if (name === "clinica_menu" && digits === "2") {
+      return Response.json({ ivr_play: transferAudio,
+        wait_dtmf: { timeout: 6, attempts: 1, maxdigits: 1, name: "clinica_hod_consent", default: "hangup" } });
+    }
+    if (name === "clinica_menu" && digits === "0") return Response.json({ redirect: "100" });
+    if (name !== "clinica_menu" && name !== "clinica_hod_consent") return Response.json({});
+    if (digits !== "1") return name === "clinica_menu" ? prompt() : Response.json({ hangup: 1 });
+    if (!start || !validPhone) return Response.json({ redirect: "100" });
+    const booked = await db.rpc("queue_clinica_callback", { p_phone: phone, p_call_hash: hash,
+      p_route: name === "clinica_menu" ? "tel_aviv" : "hod_to_tel_aviv" });
+    if (booked.error) return new Response(null, { status: 503 });
+    return ["queued", "duplicate"].includes(booked.data) ? confirmed() : Response.json({ redirect: "100" });
+  }
   if (event === "NOTIFY_IVR" && name === "clinic_menu" && digits !== "1") {
     return digits === "0" ? Response.json({ redirect: "100" }) : prompt();
   }
