@@ -69,9 +69,9 @@ Deno.serve(async (request) => {
   // Owner-line preview only. The signed caller and destination have already been verified.
   const phone = caller.replace(/^\+/, "").replace(/^0(?=\d{8,9}$)/, "972");
   const clinicaCall = phone === "972525916393";
-  const menuAudio = "6b20d52ed742b0e7390974fa";
-  const transferAudio = "6b20d53341da49611c04c169";
-  const acceptedAudio = "6b20d538f51501938004e5a8";
+  const menuAudio = "6b20deb5a33f9578860e2b7c";
+  const transferAudio = "6b20deb76c2d636f41056cca";
+  const acceptedAudio = "6b20deb961d3f93d26024938";
   const prompt = () => Response.json({
     ivr_play: clinicaCall ? menuAudio : "6b01cd5bc4a32095b3051281",
     wait_dtmf: { timeout: 5, attempts: 1, maxdigits: 1, name: clinicaCall ? "clinica_menu" : "clinic_menu", default: "100" },
