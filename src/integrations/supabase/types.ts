@@ -3633,6 +3633,10 @@ export type Database = {
           scheduled_at: string
         }[]
       }
+      queue_clinica_callback: {
+        Args: { p_call_hash: string; p_phone: string; p_route: string }
+        Returns: string
+      }
       queue_due_clinic_referrals: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -3713,6 +3717,17 @@ export type Database = {
         Returns: undefined
       }
       receive_clinic_whatsapp_before_waitlist: {
+        Args: {
+          p_body: string
+          p_from_staff?: boolean
+          p_phone: string
+          p_provider_id: string
+          p_timestamp: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      receive_whatsapp_before_clinica: {
         Args: {
           p_body: string
           p_from_staff?: boolean

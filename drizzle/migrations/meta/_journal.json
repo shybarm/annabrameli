@@ -15,6 +15,13 @@
       "when": 1796137935241,
       "tag": "0001_unified_clinic_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797313978517,
+      "tag": "0002_clinica_callback",
+      "breakpoints": true
     }
   ]
 }
