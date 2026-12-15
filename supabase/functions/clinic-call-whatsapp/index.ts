@@ -46,7 +46,7 @@ Deno.serve(async (request) => {
   if (request.method === "GET") {
     const challenge = url.searchParams.get("zd_echo") ?? "";
     return new Response(/^[\w-]{1,256}$/.test(challenge) ? challenge : "", {
-      headers: { "Content-Type": "text/plain" },
+      headers: { "Content-Type": "text/plain", "X-Clinic-IVR-Menu": "shared-clinica-v1" },
     });
   }
   if (request.method !== "POST") return new Response(null, { status: 405 });
@@ -66,9 +66,18 @@ Deno.serve(async (request) => {
   if (request.headers.get("Signature") !== signature) return new Response(null, { status: 403 });
   const clinicCall = did.replace(/^\+/, "") === "972555070399";
   if (!clinicCall) return Response.json({});
-  // Owner-line preview only. The signed caller and destination have already been verified.
   const phone = caller.replace(/^\+/, "").replace(/^0(?=\d{8,9}$)/, "972");
-  const clinicaCall = phone === "972525916393";
+  let choice: Record<string, string> = {};
+  try {
+    choice = JSON.parse(form.get("wait_dtmf") ?? "{}") ?? {};
+  } catch {
+    // Some PBX events use individual form fields.
+  }
+  const name = choice.name ?? form.get("wait_dtmf[name]");
+  const digits = String(choice.digits ?? form.get("wait_dtmf[digits]") ?? "");
+  const defaultBehaviour = String(choice.default_behaviour ?? form.get("wait_dtmf[default_behaviour]") ?? "");
+  // Calls already hearing the previous menu may still submit its explicit keypress.
+  const clinicaCall = !(event === "NOTIFY_IVR" && name === "clinic_menu");
   const menuAudio = "6b20deb5a33f9578860e2b7c";
   const transferAudio = "6b20deb76c2d636f41056cca";
   const acceptedAudio = "6b20f0e57bfe048ad70a465a";
@@ -89,7 +98,12 @@ Deno.serve(async (request) => {
     for (const field of ["call_id", "pbx_call_id", "disposition", "duration", "call_duration", "billsec", "internal", "is_recorded", "call_id_with_rec", "last_internal", "wait_dtmf", "wait_dtmf[name]", "wait_dtmf[digits]"]) {
       const value = form.get(field); if (value) metadata[field] = value.slice(0, 500);
     }
-    if (clinicaCall) metadata.verification = "owner_ivr_preview";
+    if (event === "NOTIFY_IVR" && defaultBehaviour !== "1") {
+      if (name === "clinica_menu" && digits === "1") metadata.clinica_choice = "tel_aviv";
+      if (name === "clinica_menu" && digits === "2") metadata.clinica_choice = "hod_hasharon";
+      if (name === "clinica_hod_consent" && digits === "1") metadata.clinica_choice = "hod_to_tel_aviv";
+    }
+    if (phone === "972525916393") metadata.verification = "owner_ivr_preview";
     if (!validPhone) metadata.contact_key = "call:" + hash;
     const eventHash = hex(await crypto.subtle.digest("SHA-256", encode(JSON.stringify(metadata))));
     const saved = await db.rpc("record_clinic_lead", {
@@ -104,15 +118,6 @@ Deno.serve(async (request) => {
     console.info("clinic_ivr", "greeting");
     return prompt();
   }
-  let choice: Record<string, string> = {};
-  try {
-    choice = JSON.parse(form.get("wait_dtmf") ?? "{}");
-  } catch {
-    /* Form fields handled below. */
-  }
-  const name = choice.name ?? form.get("wait_dtmf[name]");
-  const digits = String(choice.digits ?? form.get("wait_dtmf[digits]") ?? "");
-  const defaultBehaviour = String(choice.default_behaviour ?? form.get("wait_dtmf[default_behaviour]") ?? "");
   if (event === "NOTIFY_IVR")
     console.info(
       "clinic_ivr",
