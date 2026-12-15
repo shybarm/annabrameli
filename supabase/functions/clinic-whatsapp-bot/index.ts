@@ -194,7 +194,15 @@ Deno.serve(async (request) => {
       }
       await client.from("whatsapp_bot_settings").update({ last_incoming_at: new Date().toISOString() }).eq("singleton", true);
       // Files have their own durable queue and retries, independent of bot replies.
-      const background = Promise.all([processLeadMedia(client, provider, 1), processReferralAi(client).then(() => drain())])
+      const ownerPreview = parsed.incoming && parsed.phone === "972525916393";
+      const dispatch = async () => {
+        await Promise.all([
+          processReferralAi(client),
+          ownerPreview ? new Promise(resolve => setTimeout(resolve, 25500)) : Promise.resolve(),
+        ]);
+        await drain();
+      };
+      const background = Promise.all([processLeadMedia(client, provider, 1), dispatch()])
         .then(() => undefined).catch(() => console.warn("whatsapp_bot", "queue_pending"));
       const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<void>) => void } }).EdgeRuntime;
       if (runtime) runtime.waitUntil(background); else await background;
