@@ -146,7 +146,7 @@ Deno.serve(async (request) => {
     return digits === "0" ? Response.json({ redirect: "100" }) : prompt();
   }
   const selected = event === "NOTIFY_IVR" && name === "clinic_menu" && digits === "1";
-  const legacy = event === "NOTIFY_INTERNAL" && form.get("internal") === "101";
+  const legacy = String(event) === "NOTIFY_INTERNAL" && form.get("internal") === "101";
   if (
     (!selected && !legacy) ||
     did.replace(/^\+/, "") !== "972555070399" ||

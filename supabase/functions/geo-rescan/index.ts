@@ -93,7 +93,7 @@ serve(async (req) => {
         console.log(`[geo-rescan] No persisted content for ${pageId} (checked keys: ${candidates.join(', ')}), using provided sections`);
       }
     } catch (e) {
-      console.warn("[geo-rescan] Failed to fetch persisted content, using provided sections:", e.message);
+      console.warn("[geo-rescan] Failed to fetch persisted content, using provided sections:", (e as Error).message);
     }
 
     const contentText = contentSections.map((s: any) =>
@@ -162,7 +162,7 @@ Respond in valid JSON only. No markdown.`;
       console.error("[geo-rescan] AI Gateway fetch failed:", fetchErr);
       return respond({
         error: "AI Gateway unreachable",
-        diagnostics: { error_stage: "ai_gateway_fetch", details: fetchErr.message },
+        diagnostics: { error_stage: "ai_gateway_fetch", details: (fetchErr as Error).message },
       }, 502);
     }
 
@@ -252,7 +252,7 @@ Respond in valid JSON only. No markdown.`;
   } catch (error) {
     console.error("[geo-rescan] Unhandled error:", error);
     return respond(
-      { error: error.message || "Failed to run GEO scan", diagnostics: { error_stage: "unhandled", details: error.message } },
+      { error: (error as Error).message || "Failed to run GEO scan", diagnostics: { error_stage: "unhandled", details: (error as Error).message } },
       500
     );
   }
