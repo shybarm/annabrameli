@@ -1,5 +1,5 @@
 // Updated clinic greeting: children and adults, 21 November 2026.
-import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const welcome =
   "שלום, כאן המרפאה של ד״ר אנה ברמלי. בהמשך לשיחתך, אפשר לכתוב לנו כאן וצוות המרפאה ישיב בהקדם. איך נוכל לעזור?";

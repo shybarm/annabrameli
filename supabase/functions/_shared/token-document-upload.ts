@@ -1,7 +1,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { validUploadMetadata, validSignature } from './upload-validation.ts';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+};
 
 const Credential = z.object({ token: z.string().min(20).max(256), patientId: z.string().uuid().optional() });
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), n => n.toString(16).padStart(2,'0')).join('');
@@ -30,7 +35,7 @@ export async function uploadTokenDocument(req: Request, kind: 'intake' | 'guest'
     const path = `${patient.id}/token-${key}.${ext}`;
     // Never overwrite: a retry uses the same content-addressed path. Retain an orphan on DB failure so retry can finalize it.
     const {error:ue} = await db.storage.from('patient-documents').upload(path,bytes,{contentType:file.type,upsert:false});
-    if (ue && !['Duplicate','409'].includes(String(ue.statusCode)) && !ue.message.toLowerCase().includes('already exists')) return reply({error:'File upload failed; retry this file'},500);
+    if (ue && !['Duplicate','409'].includes(String('statusCode' in ue ? ue.statusCode : '')) && !ue.message.toLowerCase().includes('already exists')) return reply({error:'File upload failed; retry this file'},500);
     const {data:did,error:de} = await db.rpc('record_token_document',{p_token:parsed.data.token,p_kind:kind,p_patient_id:patient.id,p_key:key,p_path:path,p_title:file.name,p_mime:file.type,p_size:file.size});
     if (de || !did) return reply({error:'File not finalized in chart; retry this file'},de?.message.includes('INVALID_TOKEN') ? 403 : 500);
     return reply({success:true,document:{id:did,file_path:path},scan_status:'pending'});

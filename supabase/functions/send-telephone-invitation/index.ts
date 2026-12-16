@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { telephoneMessage, whatsappPhone } from "../_shared/telephone-message.ts";
 
 // Only a single-use job capability, generated inside the database, can claim a job.

@@ -1,7 +1,7 @@
 import { parseWhatsAppMessage, persistWhatsAppLead, persistHistoricalMessage, processLeadMedia, importWhatsAppHistory, validPrivateChat, chatPhone } from "./lead-media.ts";
 import { handleLeadRecovery } from "./lead-recovery.ts";
 import { processReferralAi } from "./referral-ai.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const base = "https://7107.api.greenapi.com/waInstance710722808546/";
 const endpoint = "https://ftatmcyrmeyhghgckvbj.supabase.co/functions/v1/clinic-whatsapp-bot";
