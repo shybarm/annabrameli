@@ -36,7 +36,7 @@ const legacy = analytics.getStoredUtm();
 assert.equal(legacy.landing_page, "/contact");
 assert.equal(legacy.referrer, "https://example.com");
 assert.equal(legacy.utm_source, undefined); assert.equal(legacy.utm_campaign, undefined); assert.equal(legacy.message, undefined); assert.equal(legacy.gclid, undefined);
-const backend = load("supabase/functions/notify-contact/attribution.ts");
+const backend = load("supabase/functions/_shared/lead-attribution.ts");
 const lead = backend.readLeadAttribution({ source: "allergist_private_landing", attribution: { utm_source: "google", utm_campaign: "gbp", referrer: "https://google.com/search?q=secret", name: "PATIENT", landing_page: "/admin/patient", utm_term: "private medical term" } });
 assert.equal(lead.source, "allergist_private_landing"); assert.equal(lead.labels.utm_campaign, "gbp"); assert.equal(lead.referrer, "https://google.com");
 assert(!JSON.stringify(lead).includes("secret")); assert(!JSON.stringify(lead).includes("PATIENT")); assert(!JSON.stringify(lead).includes("medical term"));

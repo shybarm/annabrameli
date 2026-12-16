@@ -27,7 +27,7 @@ type UtmKey = (typeof UTM_KEYS)[number];
 export type UtmParams = Partial<Record<UtmKey | "referrer" | "landing_page", string>>;
 
 const STORAGE_KEY = "ga_utm_attribution";
-const publicPaths = new Set([...PUBLIC_ROUTES, "/contact/success", "/book/success"]);
+const publicPaths = new Set([...PUBLIC_ROUTES, "/contact/success", "/book/success", "/oit-tel-aviv"]);
 
 export function publicPath(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;

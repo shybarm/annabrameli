@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Stethoscope, Calendar as CalendarIcon, Clock, ArrowRight, CheckCircle, Upload, X, FileText, MapPin, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
-import { trackEvent } from '@/lib/analytics';
+import { getStoredUtm, trackEvent } from '@/lib/analytics';
 
 // hCaptcha site key (publishable)
 const HCAPTCHA_SITE_KEY = '56fe4e12-298c-4890-8ec0-eaeec68478c0';
@@ -342,7 +342,7 @@ export default function GuestBooking() {
       };
       waitlistAttempt.current = submissionAttempt(waitlistAttempt.current, payload);
       const { error } = await supabase.functions.invoke('notify-waitlist', {
-        body: { ...payload, request_id: waitlistAttempt.current.id },
+        body: { ...payload, attribution: getStoredUtm(), request_id: waitlistAttempt.current.id },
       });
       if (error) throw error;
       waitlistAttempt.current = null;

@@ -1,5 +1,5 @@
-export function readLeadAttribution(body: Record<string, unknown>) {
-  const source = body.source === "allergist_private_landing" ? "allergist_private_landing" : "contact_form";
+export function readLeadAttribution(body: Record<string, unknown>, form?: "waitlist") {
+  const source = form ?? (body.source === "allergist_private_landing" ? "allergist_private_landing" : "contact_form");
   const raw = body.attribution && typeof body.attribution === "object" ? body.attribution as Record<string, unknown> : {};
   const labels: Record<string, string> = {};
   for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {

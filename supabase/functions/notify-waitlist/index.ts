@@ -1,3 +1,4 @@
+import { readLeadAttribution } from "../_shared/lead-attribution.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
@@ -18,13 +19,14 @@ const escapeHtml = (s: string) =>
 
 serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: { ...corsHeaders, "X-Waitlist-Attribution": "1" } });
   }
 
   if (req.method !== "POST") return new Response(null, { status: 405, headers: corsHeaders });
 
   try {
     const body = await req.json().catch(() => ({}));
+    const attribution = readLeadAttribution(body, "waitlist");
     const name = clean(body.name, 120);
     const phone = clean(body.phone, 40);
     const email = clean(body.email, 160);
@@ -67,7 +69,7 @@ serve(async (req: Request): Promise<Response> => {
       p_phone: phone, p_name: name, p_email: email, p_subject: "בקשה לרשימת המתנה", p_body: notes,
       p_channel: "waitlist", p_source_key: "waitlist-form:" + inquiryReference,
       p_occurred_at: new Date().toISOString(),
-      p_metadata: { clinic_name: clinicName, request_id: inquiryReference },
+      p_metadata: { form_source: attribution.source, attribution, clinic_name: clinicName, request_id: inquiryReference },
     });
     if (leadError || !leadId) throw new Error("Waitlist storage unavailable");
 
@@ -116,6 +118,10 @@ serve(async (req: Request): Promise<Response> => {
             ${row("דוא\u201dל", email)}
             ${row("מרפאה", clinicName)}
             ${row("הערות", notes)}
+            ${row("מקור מתויג", attribution.labels.utm_source || "לא מתויג")}
+            ${row("ערוץ", attribution.labels.utm_medium || "")}
+            ${row("קמפיין", attribution.labels.utm_campaign || "")}
+            ${row("אתר מפנה", attribution.referrer)}
             ${row("מזהה פנייה", inquiryReference)}
             ${row("תאריך", new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" }))}
           </div>
