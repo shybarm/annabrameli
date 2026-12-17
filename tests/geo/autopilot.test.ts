@@ -231,3 +231,39 @@ Deno.test(
     assert.equal(weekly.competitors["example.org"], 1);
   },
 );
+
+import { cronReport, type Daily } from "../../src/lib/geo/cron-report.ts";
+Deno.test(
+  "Daily scans require matched releases and complete weekly measurements",
+  () => {
+    const snapshot: Daily = {
+      at: "2026-12-17T05:00:00Z",
+      day: today,
+      end: shift(today, -3),
+      week: weekOf(today),
+      month: "2026-12",
+      coverage: 56,
+      checked: 2,
+      hashes: { [page.path]: page.hash },
+      pending: [],
+      failed: ["/about"],
+      weekly: [row],
+      indexNow: "baseline",
+      organicDays: 28,
+      organicSessions: 100,
+    };
+    const result = cronReport(snapshot, [page]);
+    assert.equal(result.proposals.length, 1);
+    assert.equal(result.issues.length, 1);
+    assert.equal(result.aiDaily, null);
+    assert.equal(
+      cronReport({ ...snapshot, coverage: 55 }, [page]).proposals.length,
+      0,
+    );
+    assert.equal(
+      cronReport(snapshot, [{ ...page, hash: "c".repeat(64) }]).proposals
+        .length,
+      0,
+    );
+  },
+);

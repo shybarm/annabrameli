@@ -1,5 +1,5 @@
 import { runGeo } from "../_shared/geo-run.ts";
-import { GEO_RUN_APPROVED } from "../_shared/geo-release.ts";
+import { GEO_RUN_APPROVED, GEO_EDGE_ENABLED } from "../_shared/geo-release.ts";
 /**
  * ga4-sync — ingest GA4 behaviour data.
  *
@@ -339,7 +339,7 @@ serve(async (req) => {
     await logSyncRun(supabase, "ga4_sync", summary);
     // Only the existing authenticated scheduled job runs Autopilot. Never
     // trigger it on staff backfills, probes or a dashboard refresh.
-    if (GEO_RUN_APPROVED && nonce !== null) {
+    if (GEO_RUN_APPROVED && GEO_EDGE_ENABLED && nonce !== null) {
       try {
         const report = await runGeo(supabase, token, propertyId);
         await logSyncRun(supabase, "geo_autopilot", {

@@ -93,16 +93,26 @@ import RegionalAllergist from "./pages/RegionalAllergist";
 
 const AdminLayout = React.lazy(() => import("./components/admin/AdminLayout"));
 
+// Load the interactive widget after the public HTML has hydrated. A suspended
+// chat chunk can otherwise be interrupted by the initial session update.
+function PublicChat() {
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => { setMounted(true); }, []);
+  return mounted ? (
+    <React.Suspense fallback={null}>
+      <ChatWidget />
+      <ChatAutoOpen />
+    </React.Suspense>
+  ) : null;
+}
+
 // Layout for public pages
 const PublicLayout = ({ children }: { children: React.ReactNode }) => (
   <div className="clinic-public min-h-screen flex flex-col">
     <Header />
     <main id="main-content" className="flex-1" tabIndex={-1}>{children}</main>
     <Footer />
-    <React.Suspense fallback={null}>
-      <ChatWidget />
-      <ChatAutoOpen />
-    </React.Suspense>
+    <PublicChat />
   </div>
 );
 

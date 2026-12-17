@@ -1,4 +1,9 @@
-import { GEO_RUN_APPROVED } from "../../../../supabase/functions/_shared/geo-release";
+import { useAuth } from "@/hooks/useAuth";
+import { cronSnapshot, saveMeasurements } from "./cronSnapshot";
+import {
+  GEO_RUN_APPROVED,
+  GEO_EDGE_ENABLED,
+} from "../../../../supabase/functions/_shared/geo-release";
 import type {
   Draft,
   DraftVerdict,
@@ -35,12 +40,14 @@ import {
 
 type Snapshot = {
   report: Report | null;
-  prior: Report | null;
+  prior: unknown;
+  organicDays?: number;
+  organicSessions?: number | null;
   queue?: Draft[];
   verdicts?: DraftVerdict[];
   reviews: Decision[];
-  samples: Sample[];
-  citations: Citation[];
+  samples?: Sample[];
+  citations?: Citation[];
   canReview: boolean;
   configured: boolean;
 };
@@ -86,14 +93,9 @@ function Measurements({ items }: { items: [string, string | number][] }) {
 }
 
 export function GeoAutopilot() {
+  const { isAdmin } = useAuth();
+  const persist = GEO_RUN_APPROVED && (GEO_EDGE_ENABLED || isAdmin);
   const organic = useOrganicOpportunities(28);
-  const state = useQuery<Snapshot>({
-    queryKey: ["geo-autopilot"],
-    enabled: GEO_RUN_APPROVED,
-    queryFn: () => invoke({ action: "read" }),
-    retry: false,
-    staleTime: 60000,
-  });
   const catalog = useQuery<Page[]>({
     queryKey: ["geo-inventory"],
     queryFn: async () =>
@@ -104,6 +106,15 @@ export function GeoAutopilot() {
       ),
     retry: false,
   });
+  const edge = GEO_RUN_APPROVED && GEO_EDGE_ENABLED;
+  const state = useQuery<Snapshot>({
+    queryKey: ["geo-autopilot", edge, catalog.data?.map((p) => p.hash)],
+    enabled: GEO_RUN_APPROVED && (edge || !!catalog.data),
+    queryFn: () =>
+      edge ? invoke({ action: "read" }) : cronSnapshot(catalog.data ?? []),
+    retry: false,
+    staleTime: 60000,
+  });
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
   const [question, setQuestion] = useState(0);
@@ -112,7 +123,7 @@ export function GeoAutopilot() {
   const [localCitations, setLocalCitations] = useState<Citation[]>([]);
   const action = useMutation({
     mutationFn: async (body: Record<string, unknown>) => {
-      if (GEO_RUN_APPROVED) return invoke(body);
+      if (edge) return invoke(body);
       if (
         body.action !== "import" ||
         !Array.isArray(body.rows) ||
@@ -124,9 +135,26 @@ export function GeoAutopilot() {
       const paths = new Set((catalog.data ?? []).map((p) => p.path));
       if (body.kind === "samples") {
         const rows = body.rows.map((row) => parseSample(row, paths, today));
+        if (persist)
+          return saveMeasurements("samples", (old) =>
+            combineSamples(old as Sample[], rows),
+          );
         setLocalSamples((prev) => combineSamples(prev, rows));
       } else {
         const rows = parseCitations(body.rows, paths, today);
+        if (persist)
+          return saveMeasurements("citations", (old) =>
+            [
+              ...new Map(
+                [...(old as Citation[]), ...rows].map((c) => [
+                  c.day + c.path,
+                  c,
+                ]),
+              ).values(),
+            ]
+              .sort((a, b) => b.day.localeCompare(a.day))
+              .slice(0, 5000),
+          );
         setLocalCitations((prev) => [
           ...new Map(
             [...prev, ...rows].map((c) => [c.day + c.path, c]),
@@ -136,7 +164,7 @@ export function GeoAutopilot() {
     },
     onMutate: () => setNotice(""),
     onSuccess: async () => {
-      if (!GEO_RUN_APPROVED) {
+      if (!persist) {
         setNotice("נקלט לתצוגה המקומית. ייצאו דוח לפני יציאה מהמסך.");
         return;
       }
@@ -168,10 +196,11 @@ export function GeoAutopilot() {
     report.coverage === 56 &&
     Date.now() - Date.parse(report.at) < 48 * 3600000;
   const period = report?.end ?? end;
+  const observations = combineSamples(data?.samples ?? [], localSamples);
   const signals =
     report?.signals ??
-    weeklySignals(localSamples, new Date().toISOString().slice(0, 10));
-  const samples = (data?.samples ?? localSamples).filter(
+    weeklySignals(observations, new Date().toISOString().slice(0, 10));
+  const samples = observations.filter(
     (s) => s.day >= shift(new Date().toISOString().slice(0, 10), -27),
   );
   const selection = samples.filter(
@@ -182,9 +211,15 @@ export function GeoAutopilot() {
     s.competitors.forEach((d) => rivals.set(d, (rivals.get(d) ?? 0) + 1)),
   );
   const citations =
-    (data?.citations ?? localCitations).filter(
-      (c) => period && c.day >= shift(period, -27) && c.day <= period,
-    ) ?? [];
+    [
+      ...new Map(
+        [...(data?.citations ?? []), ...localCitations].map((c) => [
+          c.day + c.path,
+          c,
+        ]),
+      ).values(),
+    ].filter((c) => period && c.day >= shift(period, -27) && c.day <= period) ??
+    [];
   const proposals = eligible
     ? current
       ? report.proposals
@@ -257,7 +292,7 @@ export function GeoAutopilot() {
               variant="secondary"
               disabled={busy}
               onClick={() =>
-                data
+                edge && data
                   ? action.mutate({ action: "run" })
                   : void Promise.all([
                       GEO_RUN_APPROVED && state.refetch(),
@@ -274,11 +309,13 @@ export function GeoAutopilot() {
               />
               {busy
                 ? "מעדכן נתונים"
-                : data
-                  ? "עדכון וסריקה"
-                  : GEO_RUN_APPROVED
-                    ? "ניסיון חיבור נוסף"
-                    : "רענון נתונים"}
+                : !edge
+                  ? "רענון נתונים"
+                  : data
+                    ? "עדכון וסריקה"
+                    : GEO_RUN_APPROVED
+                      ? "ניסיון חיבור נוסף"
+                      : "רענון נתונים"}
             </Button>
             <Button
               size="sm"
@@ -286,7 +323,16 @@ export function GeoAutopilot() {
               disabled={!end}
               onClick={() =>
                 download(
-                  { end, totals, report, proposals, samples, citations },
+                  {
+                    end,
+                    totals,
+                    report,
+                    proposals,
+                    samples,
+                    citations,
+                    organicDays: data?.organicDays,
+                    organicSessions: data?.organicSessions,
+                  },
                   "geo-" + end,
                 )
               }
@@ -301,20 +347,28 @@ export function GeoAutopilot() {
             [
               ["חשיפות בגוגל", totals?.impressions],
               ["קליקים בגוגל", totals?.clicks],
-              [
-                "חשיפות בתשובות AI של גוגל",
-                ai.length
-                  ? ai.reduce((a, b) => a + b.impressions, 0)
-                  : undefined,
-              ],
-              [
-                "טפסים וזימונים מחיפוש",
-                leads?.reduce(
-                  (n, l) => n + l.contact_form_submitted + l.booking_submitted,
-                  0,
-                ),
-              ],
-            ] as const
+              !edge
+                ? [
+                    "ביקורים מחיפוש אורגני ב־GA4",
+                    data?.organicSessions ?? undefined,
+                  ]
+                : [
+                    "חשיפות בתשובות AI של גוגל",
+                    ai.length
+                      ? ai.reduce((a, b) => a + b.impressions, 0)
+                      : undefined,
+                  ],
+              !edge
+                ? ["עמודים שאומתו בסריקה", report?.verified.length]
+                : [
+                    "טפסים וזימונים מחיפוש",
+                    leads?.reduce(
+                      (n, l) =>
+                        n + l.contact_form_submitted + l.booking_submitted,
+                      0,
+                    ),
+                  ],
+            ] satisfies Array<[string, number | undefined]>
           ).map(([label, value]) => (
             <div key={label}>
               <dt className="text-muted-foreground">{label}</dt>
@@ -331,7 +385,9 @@ export function GeoAutopilot() {
             </>
           )}
           {period && period !== end && <>דוח המקורות עד {date(period)} · </>}
-          נתוני AI כלולים בסך החיפוש. אירועי פנייה אינם ספירת מטופלים.
+          {edge
+            ? "נתוני AI כלולים בסך החיפוש. אירועי פנייה אינם ספירת מטופלים."
+            : "הנתונים כוללים את כלל החיפוש בגוגל. אין מדידה נפרדת של תשובות AI בחיבור הנוכחי."}
         </div>
       </section>
       <div aria-live="polite" className="space-y-2">
@@ -340,6 +396,14 @@ export function GeoAutopilot() {
           <p className="bg-muted p-3 rounded-lg">
             הרצות השרת החדשות כבויות עד לאישור עלות ההפעלה. תצפיות וייבוא זמינים
             במסך זה בלבד עד ליציאה. ניתן לייצא דוח.
+          </p>
+        )}
+        {GEO_RUN_APPROVED && !edge && report && (
+          <p className="bg-muted p-3 rounded-lg">
+            הסריקה רצה מדי יום ב־Supabase.{" "}
+            {persist
+              ? "תצפיות ודוחות מיובאים נשמרים לצוות."
+              : "תצפיות וייבוא נשמרים במסך עד היציאה. אפשר לייצא אותם בדוח."}
           </p>
         )}
         {state.isError && (
@@ -493,11 +557,12 @@ export function GeoAutopilot() {
           </div>
           <div className="mt-5">
             <h3 className="text-base font-bold">טיוטות מהעורך לאישור אנה</h3>
-            {data && !data.queue?.length && (
+            {data?.queue?.length === 0 && (
               <p className="text-muted-foreground">
                 אין טיוטות שמורות שממתינות לבדיקה.
               </p>
             )}
+            {data && !data.queue && <p>רשימת הטיוטות אינה זמינה כרגע.</p>}
             {data?.queue?.map((d) => {
               const verdict = data.verdicts?.find((v) => v.hash === d.hash);
               return (
@@ -576,7 +641,7 @@ export function GeoAutopilot() {
           </div>
           <p className="flex items-start gap-2 mt-3 text-muted-foreground">
             <ShieldCheck size={18} className="shrink-0" />
-            {!GEO_RUN_APPROVED || (data && !data.configured)
+            {!edge || !data?.configured
               ? "נדרשים שירות פעיל וחשבון מאומת של אנה. אישורים חסומים."
               : "רק אנה יכולה לאשר נוסח. שום שינוי רפואי אינו מתפרסם אוטומטית."}
           </p>
@@ -586,6 +651,16 @@ export function GeoAutopilot() {
             <h3 className="font-bold text-lg">מקורות ופניות</h3>
             <Measurements
               items={[
+                ...(!edge && data
+                  ? [
+                      [
+                        "GA4 · ביקורים מחיפוש אורגני (" +
+                          data.organicDays +
+                          " ימים)",
+                        data.organicSessions ?? "אין נתון",
+                      ] as [string, string | number],
+                    ]
+                  : []),
                 [
                   "Google AI · קליקים",
                   ai.length ? ai.reduce((n, r) => n + r.clicks, 0) : "אין נתון",
@@ -860,7 +935,7 @@ export function GeoAutopilot() {
               <input type="checkbox" name="mentioned" /> אנה הוזכרה בתשובה
             </label>
             <Button disabled={!ready}>
-              {GEO_RUN_APPROVED ? "שמירת תצפית" : "הוספה לתצוגה"}
+              {persist ? "שמירת תצפית" : "הוספה לתצוגה"}
             </Button>
             <p>תצפית באותו יום, מנוע ושאלה תוחלף. אין להזין מידע אישי.</p>
           </form>
@@ -909,10 +984,10 @@ export function GeoAutopilot() {
       </section>
       <details className="border-t">
         <summary>החלטות, תוצאות ודוחות חודשיים</summary>
-        {data?.prior && (
+        {Boolean(data?.prior) && (
           <Button
             variant="outline"
-            onClick={() => download(data.prior, "geo-" + data.prior.month)}
+            onClick={() => download(data?.prior, "geo-previous-month")}
           >
             ייצוא דוח החודש הקודם
           </Button>

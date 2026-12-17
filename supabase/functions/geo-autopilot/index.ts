@@ -1,4 +1,4 @@
-import { GEO_RUN_APPROVED } from "../_shared/geo-release.ts";
+import { GEO_RUN_APPROVED, GEO_EDGE_ENABLED } from "../_shared/geo-release.ts";
 import type { DraftVerdict } from "../_shared/geo-model.ts";
 import { drafts } from "../_shared/geo-drafts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "method" }, 405);
-  if (!GEO_RUN_APPROVED) return reply({ error: "disabled" }, 403);
+  if (!GEO_RUN_APPROVED || !GEO_EDGE_ENABLED) return reply({ error: "disabled" }, 403);
   const { isStaff, userId } = await verifyStaffAuth(req);
   if (!isStaff || !userId) return reply({ error: "staff" }, 403);
   const db = createClient(
