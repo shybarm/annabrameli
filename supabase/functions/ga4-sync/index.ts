@@ -1,3 +1,4 @@
+import { runGeo } from "../_shared/geo-run.ts";
 import { GEO_RUN_APPROVED } from "../_shared/geo-release.ts";
 /**
  * ga4-sync — ingest GA4 behaviour data.
@@ -340,10 +341,19 @@ serve(async (req) => {
     // trigger it on staff backfills, probes or a dashboard refresh.
     if (GEO_RUN_APPROVED && nonce !== null) {
       try {
-        const geo = await import("../_shared/geo-run.ts");
-        await geo.runGeo(supabase, token, propertyId);
+        const report = await runGeo(supabase, token, propertyId);
+        await logSyncRun(supabase, "geo_autopilot", {
+          status: report.checked === report.verified.length && report.coverage === 56 ? "ok" : "partial",
+          trigger: "ga4-sync-daily", startedAt, finishedAt: new Date().toISOString(),
+          checked: report.checked, verified: report.verified.length, coverage: report.coverage,
+          proposals: report.proposals.length, bing: report.bingStatus,
+          googleAi: report.ai !== null, events: report.leads !== null,
+        });
       } catch {
         console.warn("[ga4-sync] GEO report unavailable, retaining last successful snapshot");
+        await logSyncRun(supabase, "geo_autopilot", {
+          status: "error", trigger: "ga4-sync-daily", startedAt, finishedAt: new Date().toISOString(),
+        }).catch(() => console.warn("GEO audit write failed"));
       }
     }
     console.log(
