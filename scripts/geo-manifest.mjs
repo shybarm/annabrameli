@@ -105,3 +105,18 @@ if (pages.length !== new Set(paths).size || !pages.length)
   throw Error("Invalid public route inventory");
 writeFileSync("dist/geo-inventory.json", JSON.stringify(pages));
 console.log("[GEO] " + pages.length + " public pages checked");
+
+// Public fingerprints allow a rollout to be checked independently of the
+// hosting console. Never include runtime settings or staff report data.
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const entry = readFileSync("dist/index.html", "utf8").match(
+  /src="(\/assets\/main-[\w-]+\.js)"/,
+)?.[1];
+if (!entry) throw Error("No production entry script");
+writeFileSync("dist/geo-release.json", JSON.stringify({
+  version: 2,
+  entry,
+  bundle: sha256(readFileSync("dist" + entry)),
+  inventory: sha256(readFileSync("dist/geo-inventory.json")),
+  pages: pages.length,
+}));

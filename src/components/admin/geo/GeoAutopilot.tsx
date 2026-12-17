@@ -400,7 +400,8 @@ export function GeoAutopilot() {
         )}
         {GEO_RUN_APPROVED && !edge && report && (
           <p className="bg-muted p-3 rounded-lg">
-            הסריקה רצה מדי יום ב־Supabase.{" "}
+            הסריקה רצה מדי יום ב־Supabase בין 04:48 ל־04:54 לפי UTC. הרענון מציג
+            את הדוח שנשמר.{" "}
             {persist
               ? "תצפיות ודוחות מיובאים נשמרים לצוות."
               : "תצפיות וייבוא נשמרים במסך עד היציאה. אפשר לייצא אותם בדוח."}
