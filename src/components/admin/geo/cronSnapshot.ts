@@ -1,3 +1,4 @@
+import type { Discovery } from "@/lib/geo/discovery";
 import type { Sources } from "./GeoFeed";
 import type { Audience, Verified } from "./GeoSources";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +24,7 @@ export async function cronSnapshot(pages: Page[]) {
       .in("key", [
         "geo_autopilot:daily",
         "geo_autopilot:sources",
+        "geo_autopilot:discovery",
         "geo_autopilot:audience",
         "geo_autopilot:verified-sources",
         archive,
@@ -81,6 +83,8 @@ export async function cronSnapshot(pages: Page[]) {
     }
   }
   return {
+    discovery: settings.data?.find((s) => s.key === "geo_autopilot:discovery")
+      ?.value as unknown as Discovery | undefined,
     sources,
     audience,
     verified,

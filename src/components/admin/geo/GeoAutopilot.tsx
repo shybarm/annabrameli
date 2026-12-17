@@ -1,3 +1,5 @@
+import { GeoDiscovery } from "./GeoDiscovery";
+import type { Discovery } from "@/lib/geo/discovery";
 import { AnswerAnalyzer, GeoFeed, type Sources } from "./GeoFeed";
 import { GeoMailReview } from "./GeoMailReview";
 import { GeoSources, type Audience, type Verified } from "./GeoSources";
@@ -46,6 +48,7 @@ type Snapshot = {
   prior: unknown;
   audience?: Audience;
   sources?: Sources;
+  discovery?: Discovery;
   verified?: Verified;
   organicDays?: number;
   organicSessions?: number | null;
@@ -338,6 +341,7 @@ export function GeoAutopilot() {
                     citations,
                     audience: data?.audience,
                     sources: data?.sources,
+                    discovery: data?.discovery,
                     verified: data?.verified,
                     organicDays: data?.organicDays,
                     organicSessions: data?.organicSessions,
@@ -802,6 +806,7 @@ export function GeoAutopilot() {
           </div>
         </aside>
       </div>
+      <GeoDiscovery source={data?.discovery} />
       <section className="border-t pt-4 space-y-3">
         <div className="flex flex-wrap gap-3 justify-between">
           <h3 className="font-bold text-lg">מדגם תשובות ומתחרים</h3>
