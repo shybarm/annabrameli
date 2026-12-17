@@ -88,3 +88,23 @@ Deno.test(
     assert.throws(check);
   },
 );
+
+import { sameFeed } from "../../src/lib/geo/bing-extension.ts";
+Deno.test(
+  "Bing readback detects same-day corrections, other sources and dropped rows",
+  () => {
+    const a = {
+      last: day,
+      source: "bing-extension",
+      days: { [day]: { clicks: 2, impressions: 17 } },
+    };
+    assert(
+      sameFeed({ ...a, days: { [day]: { impressions: 17, clicks: 2 } } }, a),
+    );
+    assert(!sameFeed({ ...a, source: "bing-tables" }, a));
+    assert(!sameFeed({ ...a, days: {} }, a));
+    assert(
+      !sameFeed({ ...a, days: { [day]: { clicks: 3, impressions: 17 } } }, a),
+    );
+  },
+);

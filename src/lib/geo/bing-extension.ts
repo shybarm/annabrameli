@@ -55,6 +55,34 @@ export async function requestBing(kind: "daily" | "saved") {
       };
     }
   ).chrome?.runtime;
-  if (!runtime?.sendMessage) return null;
-  return runtime.sendMessage(extensionId, kind).catch(() => null);
+  if (!runtime?.sendMessage) throw Error("runtime");
+  // The first version of the worker returns null until it has both reports.
+  // A missing receiver must not look like a connected, empty worker.
+  try {
+    const result = await runtime.sendMessage(extensionId, kind);
+    if (result === undefined) throw Error();
+    return result;
+  } catch {
+    throw Error("receiver");
+  }
+}
+
+type Feed = ReturnType<typeof validateBing>["bing"];
+export function sameFeed(a: unknown, b: Feed) {
+  const v = a as Partial<Feed> | null;
+  if (
+    !v ||
+    v.source !== b.source ||
+    v.last !== b.last ||
+    !v.days ||
+    Object.keys(v.days).length !== Object.keys(b.days).length
+  )
+    return false;
+  return Object.entries(b.days).every(([key, row]) => {
+    const prior = v.days![key];
+    return (
+      prior &&
+      Object.entries(row).every(([k, n]) => prior[k as keyof Row] === n)
+    );
+  });
 }

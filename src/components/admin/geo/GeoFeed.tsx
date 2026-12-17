@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { requestBing, validateBing } from "@/lib/geo/bing-extension";
+import { requestBing, validateBing, sameFeed } from "@/lib/geo/bing-extension";
 import {
   engines,
   prompts,
@@ -40,7 +40,8 @@ const modes: Record<string, string> = {
 };
 async function updateBing() {
   const res = await requestBing("daily");
-  if (!res) return "אין דוח חדש מתוסף Bing בדפדפן זה.";
+  if (res === null)
+    return "תוסף Bing מחובר. עדיין לא התקבלו שני הדוחות. בדקו כניסה ל־Bing ולחצו על סמל התוסף.";
   const feeds = validateBing(res);
   const rows = [];
   for (const [source, value] of Object.entries(feeds)) {
@@ -54,7 +55,7 @@ async function updateBing() {
     const old = data?.value as
       | { days?: Record<string, unknown>; last?: string }
       | undefined;
-    if (old?.last === value.last) continue;
+    if (sameFeed(old, value)) continue;
     if (old?.last && old.last > value.last) throw Error();
     const newest = (s: Record<string, unknown>) =>
       Object.keys(s).sort().pop() || "";
@@ -73,8 +74,25 @@ async function updateBing() {
       .single();
     if (r.error || r.data?.key !== row.key) throw Error();
   }
-  await requestBing("saved");
-  return "הדוחות נקלטו מתוסף Bing. החישוב מתבצע מדי יום ב־04:58 UTC.";
+  for (const [source, feed] of Object.entries(feeds)) {
+    const { data, error } = await supabase
+      .from("clinic_settings")
+      .select("value,updated_at")
+      .eq("key", "geo_autopilot:feed:" + source)
+      .maybeSingle();
+    if (error || !sameFeed(data?.value, feed)) throw Error("storage");
+  }
+  const confirmed = await requestBing("saved").catch(() => false);
+  const until = (v: typeof feeds.bing) =>
+    day(Object.keys(v.days).sort().pop()!);
+  return (
+    "הדוחות נקלטו מתוסף Bing ואומתו בשרת. חיפוש עד " +
+    until(feeds.bing) +
+    " · ציטוטים עד " +
+    until(feeds.microsoft) +
+    (confirmed ? "" : " · התוסף לא אישר קבלה") +
+    " · חישוב יומי ב־04:58 UTC."
+  );
 }
 export function GeoFeed({
   sources,
@@ -84,25 +102,43 @@ export function GeoFeed({
   admin: boolean;
 }) {
   const [status, setStatus] = useState("");
+  const [checking, setChecking] = useState(false);
+  const running = useRef(false);
+  const sync = useCallback(async () => {
+    if (!admin || running.current) return;
+    running.current = true;
+    setChecking(true);
+    try {
+      setStatus(await updateBing());
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setStatus(
+        code === "runtime"
+          ? "חיבור לתוספי Chrome אינו זמין בעמוד זה. פתחו את הלוח בפרופיל שבו הותקן התוסף ורעננו."
+          : code === "receiver"
+            ? "תוסף Bing לא ענה בפרופיל הזה. בדקו שהתוסף פעיל, פתחו את לוח GEO ישירות ונסו שוב."
+            : ["Old report", "Coverage", "Gap", "Counts"].includes(code)
+              ? "התוסף ענה עם דוח ישן או חלקי. יש להפעיל סנכרון מהתוסף."
+              : "לא ניתן לאמת שמירה בשרת. בדקו הרשאת מנהל ונסו שוב.",
+      );
+    } finally {
+      setChecking(false);
+      running.current = false;
+    }
+  }, [admin]);
   useEffect(() => {
     if (!admin) return;
-    let cancelled = false;
-    const sync = () =>
-      updateBing()
-        .then((s) => {
-          if (!cancelled) setStatus(s);
-        })
-        .catch(() => {
-          if (!cancelled)
-            setStatus("דוח Bing חלקי, ישן או לא נשמר. נדרש סנכרון חוזר.");
-        });
     void sync();
     const id = setInterval(sync, 3600000);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
+    const retry = () => {
+      if (document.visibilityState === "visible") void sync();
     };
-  }, [admin]);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [admin, sync]);
   return (
     <section className="p-4 rounded-xl border space-y-3">
       <h3 className="font-bold">חשיפות וציטוטים לפי מקור</h3>
@@ -147,9 +183,20 @@ export function GeoFeed({
         אזכור שם הרופאה נבדק בנפרד.
       </p>
       {admin && (
-        <p role="status" className="text-muted-foreground">
-          {status}
-        </p>
+        <div className="space-y-2">
+          <p role="status" className="text-muted-foreground">
+            {checking ? "בודק את החיבור לתוסף" : status}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={checking}
+            onClick={() => void sync()}
+          >
+            בדיקת חיבור וקליטת דוחות Bing
+          </Button>
+        </div>
       )}
     </section>
   );
