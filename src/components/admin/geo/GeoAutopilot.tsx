@@ -1,3 +1,4 @@
+import { GEO_RUN_APPROVED } from "../../../../supabase/functions/_shared/geo-release";
 import type {
   Draft,
   DraftVerdict,
@@ -16,6 +17,10 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrganicOpportunities } from "@/hooks/useOrganicOpportunities";
 import {
+  combineSamples,
+  parseSample,
+  parseCitations,
+  weeklySignals,
   prompts,
   engines,
   rank,
@@ -84,6 +89,7 @@ export function GeoAutopilot() {
   const organic = useOrganicOpportunities(28);
   const state = useQuery<Snapshot>({
     queryKey: ["geo-autopilot"],
+    enabled: GEO_RUN_APPROVED,
     queryFn: () => invoke({ action: "read" }),
     retry: false,
     staleTime: 60000,
@@ -102,10 +108,38 @@ export function GeoAutopilot() {
   const [filter, setFilter] = useState("all");
   const [question, setQuestion] = useState(0);
   const [kind, setKind] = useState("samples");
+  const [localSamples, setLocalSamples] = useState<Sample[]>([]);
+  const [localCitations, setLocalCitations] = useState<Citation[]>([]);
   const action = useMutation({
-    mutationFn: invoke,
+    mutationFn: async (body: Record<string, unknown>) => {
+      if (GEO_RUN_APPROVED) return invoke(body);
+      if (
+        body.action !== "import" ||
+        !Array.isArray(body.rows) ||
+        !body.rows.length ||
+        body.rows.length > 500
+      )
+        throw Error("Invalid input");
+      const today = new Date().toISOString().slice(0, 10);
+      const paths = new Set((catalog.data ?? []).map((p) => p.path));
+      if (body.kind === "samples") {
+        const rows = body.rows.map((row) => parseSample(row, paths, today));
+        setLocalSamples((prev) => combineSamples(prev, rows));
+      } else {
+        const rows = parseCitations(body.rows, paths, today);
+        setLocalCitations((prev) => [
+          ...new Map(
+            [...prev, ...rows].map((c) => [c.day + c.path, c]),
+          ).values(),
+        ]);
+      }
+    },
     onMutate: () => setNotice(""),
     onSuccess: async () => {
+      if (!GEO_RUN_APPROVED) {
+        setNotice("נקלט לתצוגה המקומית. ייצאו דוח לפני יציאה מהמסך.");
+        return;
+      }
       await Promise.all([
         state.refetch(),
         organic.refetch(),
@@ -133,8 +167,11 @@ export function GeoAutopilot() {
     (report.end === end || report.end === shift(end, -1)) &&
     report.coverage === 56 &&
     Date.now() - Date.parse(report.at) < 48 * 3600000;
-  const period = report?.end;
-  const samples = (data?.samples ?? []).filter(
+  const period = report?.end ?? end;
+  const signals =
+    report?.signals ??
+    weeklySignals(localSamples, new Date().toISOString().slice(0, 10));
+  const samples = (data?.samples ?? localSamples).filter(
     (s) => s.day >= shift(new Date().toISOString().slice(0, 10), -27),
   );
   const selection = samples.filter(
@@ -145,7 +182,7 @@ export function GeoAutopilot() {
     s.competitors.forEach((d) => rivals.set(d, (rivals.get(d) ?? 0) + 1)),
   );
   const citations =
-    data?.citations.filter(
+    (data?.citations ?? localCitations).filter(
       (c) => period && c.day >= shift(period, -27) && c.day <= period,
     ) ?? [];
   const proposals = eligible
@@ -177,7 +214,8 @@ export function GeoAutopilot() {
   const ai = report?.aiDaily ? Object.values(report.aiDaily) : [];
   const leads = report?.leads ? Object.values(report.leads) : null;
   const totals = google?.totals;
-  const ready = !!data && !action.isPending;
+  const ready =
+    (GEO_RUN_APPROVED ? !!data : pages.length > 0) && !action.isPending;
   const template =
     kind === "samples"
       ? {
@@ -207,7 +245,9 @@ export function GeoAutopilot() {
             <p className="text-teal-50 mt-1">
               {report
                 ? "סריקה אחרונה " + new Date(report.at).toLocaleString("he-IL")
-                : "ממתינים לדוח הסריקה הראשון"}{" "}
+                : GEO_RUN_APPROVED
+                  ? "ממתינים לדוח הסריקה הראשון"
+                  : "תצוגה מקומית על בסיס נתוני החיפוש הקיימים"}{" "}
               · פרסום דרך Git בלבד
             </p>
           </div>
@@ -220,7 +260,7 @@ export function GeoAutopilot() {
                 data
                   ? action.mutate({ action: "run" })
                   : void Promise.all([
-                      state.refetch(),
+                      GEO_RUN_APPROVED && state.refetch(),
                       organic.refetch(),
                       catalog.refetch(),
                     ])
@@ -236,7 +276,9 @@ export function GeoAutopilot() {
                 ? "מעדכן נתונים"
                 : data
                   ? "עדכון וסריקה"
-                  : "ניסיון חיבור נוסף"}
+                  : GEO_RUN_APPROVED
+                    ? "ניסיון חיבור נוסף"
+                    : "רענון נתונים"}
             </Button>
             <Button
               size="sm"
@@ -294,6 +336,12 @@ export function GeoAutopilot() {
       </section>
       <div aria-live="polite" className="space-y-2">
         {notice && <p className="font-semibold">{notice}</p>}
+        {!GEO_RUN_APPROVED && (
+          <p className="bg-muted p-3 rounded-lg">
+            הרצות השרת החדשות כבויות עד לאישור עלות ההפעלה. תצפיות וייבוא זמינים
+            במסך זה בלבד עד ליציאה. ניתן לייצא דוח.
+          </p>
+        )}
         {state.isError && (
           <p className="bg-amber-50 text-amber-950 p-3 rounded-lg">
             שירות Autopilot אינו זמין. מוצגת תצוגה מקדימה מהמידע הקיים, ללא
@@ -528,8 +576,8 @@ export function GeoAutopilot() {
           </div>
           <p className="flex items-start gap-2 mt-3 text-muted-foreground">
             <ShieldCheck size={18} className="shrink-0" />
-            {data && !data.configured
-              ? "טרם הוגדר חשבון מאומת של אנה בשרת. אישורים חסומים."
+            {!GEO_RUN_APPROVED || (data && !data.configured)
+              ? "נדרשים שירות פעיל וחשבון מאומת של אנה. אישורים חסומים."
               : "רק אנה יכולה לאשר נוסח. שום שינוי רפואי אינו מתפרסם אוטומטית."}
           </p>
         </section>
@@ -663,33 +711,29 @@ export function GeoAutopilot() {
             : "אין תצפיות מתועדות ב־28 הימים האחרונים."}{" "}
           המדגם נאסף ידנית או מיובא. אין הפעלת מודלים בתשלום.
         </p>
-        {report?.signals && (
+        {signals && (
           <details>
             <summary>השוואה אוטומטית לשבוע הקודם</summary>
             <p>
-              בשבוע שהתחיל ב־{date(report.signals.start)} נמדדו{" "}
-              {report.signals.total} צירופי שאלה ומנוע מתוך{" "}
-              {prompts.length * engines.length}. לכל צירוף נספרה התצפית האחרונה
-              בלבד.
+              בשבוע שהתחיל ב־{date(signals.start)} נמדדו {signals.total} צירופי
+              שאלה ומנוע מתוך {prompts.length * engines.length}. לכל צירוף נספרה
+              התצפית האחרונה בלבד.
             </p>
-            {report.signals.total > 0 && (
+            {signals.total > 0 && (
               <p>
-                אזכורים {report.signals.mentioned} · ציטוטים{" "}
-                {report.signals.cited}
+                אזכורים {signals.mentioned} · ציטוטים {signals.cited}
               </p>
             )}
-            {report.signals.losses.map((s) => (
+            {signals.losses.map((s) => (
               <p key={s}>ציטוט שהופיע שבוע קודם ונעלם · {s}</p>
             ))}
-            {report.signals.corrections.map((s) => (
+            {signals.corrections.map((s) => (
               <p key={s}>פרטים לבדיקה מול אנה · {s}</p>
             ))}
-            {!!Object.keys(report.signals.competitors).length && (
+            {!!Object.keys(signals.competitors).length && (
               <>
                 <h4>אתרים שצוטטו כשהמרפאה לא צוטטה</h4>
-                <Measurements
-                  items={Object.entries(report.signals.competitors)}
-                />
+                <Measurements items={Object.entries(signals.competitors)} />
               </>
             )}
           </details>
@@ -815,7 +859,9 @@ export function GeoAutopilot() {
             <label>
               <input type="checkbox" name="mentioned" /> אנה הוזכרה בתשובה
             </label>
-            <Button disabled={!ready}>שמירת תצפית</Button>
+            <Button disabled={!ready}>
+              {GEO_RUN_APPROVED ? "שמירת תצפית" : "הוספה לתצוגה"}
+            </Button>
             <p>תצפית באותו יום, מנוע ושאלה תוחלף. אין להזין מידע אישי.</p>
           </form>
         </details>
