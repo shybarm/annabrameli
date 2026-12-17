@@ -1,3 +1,4 @@
+import type { Sources } from "./GeoFeed";
 import type { Audience, Verified } from "./GeoSources";
 import { supabase } from "@/integrations/supabase/client";
 import { cronReport, type Daily } from "@/lib/geo/cron-report";
@@ -21,6 +22,7 @@ export async function cronSnapshot(pages: Page[]) {
       .select("key,value")
       .in("key", [
         "geo_autopilot:daily",
+        "geo_autopilot:sources",
         "geo_autopilot:audience",
         "geo_autopilot:verified-sources",
         archive,
@@ -62,6 +64,8 @@ export async function cronSnapshot(pages: Page[]) {
   const verified = settings.data?.find(
     (s) => s.key === "geo_autopilot:verified-sources",
   )?.value as unknown as Verified | undefined;
+  const sources = settings.data?.find((s) => s.key === "geo_autopilot:sources")
+    ?.value as unknown as Sources | undefined;
   const report = cronReport(daily, pages);
   if (verified?.end === report.end) {
     report.ai = verified.pages;
@@ -77,6 +81,7 @@ export async function cronSnapshot(pages: Page[]) {
     }
   }
   return {
+    sources,
     audience,
     verified,
     samples,

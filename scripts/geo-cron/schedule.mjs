@@ -1,6 +1,6 @@
 // Print a single configuration statement. No database credentials or API keys.
 import { readFileSync } from "node:fs";
-const names = ["inventory", "pages", "report", "receipt", "audience"];
+const names = ["inventory", "pages", "report", "receipt", "audience", "sources"];
 const jobs = names.map((name, index) => {
   const source = new URL(`./0${index + 1}-${name}.sql`, import.meta.url);
   const sql = readFileSync(source, "utf8").trim();

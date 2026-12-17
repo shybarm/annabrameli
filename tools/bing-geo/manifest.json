@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Anna GEO | Bing daily reports",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtCJ2ur2vWYjrT4PU4ql79n2YxVDrcJSLIddD8csgLnfhDhzYIAzXW4j55kT+fa/hGMzV7xmAn2dnbASHR8s9YC63p5++gEWseY26iK0w/8/NPzv1RZNdtU7EmFyjKQ47e9HbqxAivlLXygBIfHCJdzdc3TiUrIbGz9bMUZFMwOoQAbmQLTSJtN6nNTUMTfxBaHQkfg/C+rBPxP0itbQmf5K1vVLwT0i+0Wi+rHiMsgT6k0sucgidap451QaUEjFEGSgqu2iGaztkuTAVBQVwJkzwvON76MFy5+fa/2NBy2cDRlOj9cVwvJo1S5t5T8EvU2eAThlK2tX2j5F5R8+SAwIDAQAB",
+  "description": "Daily Bing Webmaster totals for ihaveallergy.com only. No cookies, search queries or patient data.",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "סנכרון Bing לאתר של אנה"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.bing.com/webmasters/aiperformance?*",
+        "https://www.bing.com/webmasters/searchperf?*"
+      ],
+      "js": [
+        "read.js"
+      ]
+    }
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://ihaveallergy.com/admin/geo*"
+    ]
+  }
+}

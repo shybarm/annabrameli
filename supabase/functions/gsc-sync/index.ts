@@ -1,3 +1,4 @@
+import { googleAiFeed } from "../_shared/geo-google-daily.ts";
 /**
  * gsc-sync — ingest Search Console performance data, one property-day at a time.
  *
@@ -631,7 +632,23 @@ serve(async (req) => {
       (g) => (g as { timedOut: boolean }).timedOut,
     );
 
+    // Isolate provider failures from the existing search ingestion. Only the
+    // scheduled, authenticated recent run can update this fixed clinic property.
+    let aiSync = "skipped";
+    if (nonce !== null && allProperties.includes("sc-domain:ihaveallergy.com") && !timedOut && !grainTimedOut) {
+      try {
+        const feed = await googleAiFeed(token, isoDate(latest));
+        const at = new Date().toISOString();
+        const { error } = await supabase.from("clinic_settings").upsert({
+          key: "geo_autopilot:feed:google", value: feed, updated_at: at,
+        }, { onConflict: "key" });
+        aiSync = error ? "storage_error" : "ok";
+      } catch {
+        aiSync = "provider_error";
+      }
+    }
     const summary = {
+      aiSync,
       status:
         !timedOut && !grainTimedOut && failures.length === 0 && grainFailureCount === 0 ? "ok" : "partial",
       mode,

@@ -8,7 +8,7 @@ export const prompts = [
   "מי מבצע טיפול להפחתת רגישות למזון?",
   "איך קובעים ייעוץ פרטי עם ד״ר אנה ברמלי?",
 ];
-export const engines = ["ChatGPT", "Gemini", "Perplexity", "Copilot"];
+export const engines = ["ChatGPT", "Gemini", "Perplexity", "Copilot", "Google AI Mode", "Claude", "Grok", "DeepSeek"];
 export type Page = {
   path: string;
   title: string;

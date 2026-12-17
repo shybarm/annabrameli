@@ -75,43 +75,45 @@ export function GeoSources({
         )}
       </section>
       <section className="border rounded-xl p-4 space-y-2">
-        <h3 className="font-bold">דוח מקורות מאומת</h3>
-        {verified && totals.length > 0 ? (
-          <>
-            <p className="text-muted-foreground">
-              {date(verified.start)} עד {date(verified.end)} · נתוני ייבוא
-            </p>
-            <p>תכונות AI של Google בחיפוש</p>
-            <p className="font-semibold">
-              {totals.reduce((a, r) => a + r.impressions, 0)} חשיפות ·{" "}
-              {totals.reduce((a, r) => a + r.clicks, 0)} קליקים
-            </p>
-            {bing.length > 0 && (
-              <>
-                <p>Bing Webmaster Tools</p>
-                <p className="font-semibold">
-                  {bing.reduce((a, r) => a + r.impressions, 0)} חשיפות ·{" "}
-                  {bing.reduce((a, r) => a + r.clicks, 0)} קליקים
-                </p>
-                <p>
-                  Microsoft AI · {bing.reduce((a, r) => a + r.citations, 0)}{" "}
-                  ציטוטים
-                </p>
-              </>
-            )}
-            {Object.entries(verified.counts).map(([source, n]) => (
-              <p key={source}>
-                {source} · {n} ביקורים ב־GA4
+        <details>
+          <summary className="font-bold">ארכיון דוח מקורות מאומת</summary>
+          {verified && totals.length > 0 ? (
+            <>
+              <p className="text-muted-foreground">
+                {date(verified.start)} עד {date(verified.end)} · נתוני ייבוא
               </p>
-            ))}
-            <p className="text-muted-foreground">
-              נתוני Google ו־Microsoft לתקופה המוצגת. נתוני Google AI כלולים
-              בחיפוש הכללי. ביקורי Bing הם מחיפוש אורגני.
-            </p>
-          </>
-        ) : (
-          <p>טרם נקלט דוח מפורט</p>
-        )}
+              <p>תכונות AI של Google בחיפוש</p>
+              <p className="font-semibold">
+                {totals.reduce((a, r) => a + r.impressions, 0)} חשיפות ·{" "}
+                {totals.reduce((a, r) => a + r.clicks, 0)} קליקים
+              </p>
+              {bing.length > 0 && (
+                <>
+                  <p>Bing Webmaster Tools</p>
+                  <p className="font-semibold">
+                    {bing.reduce((a, r) => a + r.impressions, 0)} חשיפות ·{" "}
+                    {bing.reduce((a, r) => a + r.clicks, 0)} קליקים
+                  </p>
+                  <p>
+                    Microsoft AI · {bing.reduce((a, r) => a + r.citations, 0)}{" "}
+                    ציטוטים
+                  </p>
+                </>
+              )}
+              {Object.entries(verified.counts).map(([source, n]) => (
+                <p key={source}>
+                  {source} · {n} ביקורים ב־GA4
+                </p>
+              ))}
+              <p className="text-muted-foreground">
+                נתוני Google ו־Microsoft לתקופה המוצגת. נתוני Google AI כלולים
+                בחיפוש הכללי. ביקורי Bing הם מחיפוש אורגני.
+              </p>
+            </>
+          ) : (
+            <p>טרם נקלט דוח מפורט</p>
+          )}
+        </details>
         <a
           href="https://www.bing.com/webmasters?siteUrl=https%3A%2F%2Fihaveallergy.com%2F"
           target="_blank"

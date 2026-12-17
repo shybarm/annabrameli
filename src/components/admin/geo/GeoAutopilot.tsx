@@ -1,3 +1,4 @@
+import { AnswerAnalyzer, GeoFeed, type Sources } from "./GeoFeed";
 import { GeoMailReview } from "./GeoMailReview";
 import { GeoSources, type Audience, type Verified } from "./GeoSources";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,6 +45,7 @@ type Snapshot = {
   report: Report | null;
   prior: unknown;
   audience?: Audience;
+  sources?: Sources;
   verified?: Verified;
   organicDays?: number;
   organicSessions?: number | null;
@@ -335,6 +337,7 @@ export function GeoAutopilot() {
                     samples,
                     citations,
                     audience: data?.audience,
+                    sources: data?.sources,
                     verified: data?.verified,
                     organicDays: data?.organicDays,
                     organicSessions: data?.organicSessions,
@@ -406,7 +409,7 @@ export function GeoAutopilot() {
         )}
         {GEO_RUN_APPROVED && !edge && report && (
           <p className="bg-muted p-3 rounded-lg">
-            הסריקה רצה מדי יום ב־Supabase בין 04:48 ל־04:56 לפי UTC. הרענון מציג
+            הסריקה רצה מדי יום ב־Supabase בין 04:48 ל־04:58 לפי UTC. הרענון מציג
             את הדוח שנשמר.{" "}
             {persist
               ? "תצפיות ודוחות מיובאים נשמרים לצוות."
@@ -662,7 +665,14 @@ export function GeoAutopilot() {
         </section>
         <aside className="space-y-4 min-w-0">
           {!edge && (
-            <GeoSources audience={data?.audience} verified={data?.verified} />
+            <>
+              {" "}
+              <GeoFeed
+                sources={data?.sources}
+                admin={!!persist && !!data}
+              />{" "}
+              <GeoSources audience={data?.audience} verified={data?.verified} />
+            </>
           )}
           <div>
             <h3 className="font-bold text-lg">מקורות ופניות</h3>
@@ -816,8 +826,16 @@ export function GeoAutopilot() {
               " והאתר צוטט ב־" +
               selection.filter((s) => s.cited).length
             : "אין תצפיות מתועדות ב־28 הימים האחרונים."}{" "}
-          המדגם נאסף ידנית או מיובא. אין הפעלת מודלים בתשלום.
+          המדגם מבוסס על תשובות שסופקו לניתוח או תועדו ידנית. אין הפעלת מודלים
+          בתשלום.
         </p>
+        <AnswerAnalyzer
+          paths={new Set(pages.map((p) => p.path))}
+          disabled={!ready}
+          save={(rows) =>
+            action.mutate({ action: "import", kind: "samples", rows })
+          }
+        />
         {signals && (
           <details>
             <summary>השוואה אוטומטית לשבוע הקודם</summary>

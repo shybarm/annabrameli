@@ -1,0 +1,295 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { requestBing, validateBing } from "@/lib/geo/bing-extension";
+import {
+  engines,
+  prompts,
+  type Sample,
+} from "../../../../supabase/functions/_shared/geo-model";
+import { analyzeAnswer } from "@/lib/geo/answer";
+import { Button } from "@/components/ui/button";
+type Series = {
+  start: string;
+  end: string;
+  at: string;
+  source: string;
+  latest: string;
+  history: number;
+  clicks: number;
+  impressions: number;
+  citations: number;
+};
+export type Sources = {
+  at: string;
+  cutoff: string;
+  reports: Record<string, Series>;
+  mentions: Record<string, { n: number; named: number; cited: number }>;
+};
+const day = (d: string) =>
+  new Date(d).toLocaleDateString("he-IL", { timeZone: "UTC" });
+const labels = {
+  google: "Google AI בחיפוש",
+  bing: "Bing בחיפוש",
+  microsoft: "Microsoft AI",
+};
+const modes: Record<string, string> = {
+  "gsc-api": "Search Console API",
+  "windsor-gsc": "ייבוא Search Console",
+  "bing-extension": "סנכרון מדפדפן",
+  "bing-tables": "ייבוא Bing Webmaster Tools",
+};
+async function updateBing() {
+  const res = await requestBing("daily");
+  if (!res) return "אין דוח חדש מתוסף Bing בדפדפן זה.";
+  const feeds = validateBing(res);
+  const rows = [];
+  for (const [source, value] of Object.entries(feeds)) {
+    const key = "geo_autopilot:feed:" + source;
+    const { data, error } = await supabase
+      .from("clinic_settings")
+      .select("value,updated_at")
+      .eq("key", key)
+      .maybeSingle();
+    if (error) throw error;
+    const old = data?.value as
+      | { days?: Record<string, unknown>; last?: string }
+      | undefined;
+    if (old?.last === value.last) continue;
+    if (old?.last && old.last > value.last) throw Error();
+    const newest = (s: Record<string, unknown>) =>
+      Object.keys(s).sort().pop() || "";
+    if (newest(old?.days ?? {}) > newest(value.days)) throw Error();
+    rows.push({ key, value, stamp: data?.updated_at });
+  }
+  for (const { stamp, ...row } of rows) {
+    const table = supabase.from("clinic_settings");
+    const next = { ...row, updated_at: new Date().toISOString() };
+    const r = await (
+      stamp
+        ? table.update(next).eq("key", row.key).eq("updated_at", stamp)
+        : table.insert(next)
+    )
+      .select("key")
+      .single();
+    if (r.error || r.data?.key !== row.key) throw Error();
+  }
+  await requestBing("saved");
+  return "הדוחות נקלטו מתוסף Bing. החישוב מתבצע מדי יום ב־04:58 UTC.";
+}
+export function GeoFeed({
+  sources,
+  admin,
+}: {
+  sources?: Sources;
+  admin: boolean;
+}) {
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!admin) return;
+    let cancelled = false;
+    const sync = () =>
+      updateBing()
+        .then((s) => {
+          if (!cancelled) setStatus(s);
+        })
+        .catch(() => {
+          if (!cancelled)
+            setStatus("דוח Bing חלקי, ישן או לא נשמר. נדרש סנכרון חוזר.");
+        });
+    void sync();
+    const id = setInterval(sync, 3600000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [admin]);
+  return (
+    <section className="p-4 rounded-xl border space-y-3">
+      <h3 className="font-bold">חשיפות וציטוטים לפי מקור</h3>
+      <p className="text-muted-foreground">
+        28 ימים רצופים לכל מקור. חישוב אחרון{" "}
+        {sources ? new Date(sources.at).toLocaleString("he-IL") : "טרם בוצע"}
+      </p>
+      {Object.entries(labels).map(([key, label]) => {
+        const r = sources?.reports[key];
+        return (
+          <div key={key} className="border-t pt-2">
+            <strong>{label}</strong>
+            {!r ? (
+              <p>ממתין לנתונים</p>
+            ) : (
+              <>
+                <p className="text-base font-semibold tabular-nums">
+                  {key === "microsoft"
+                    ? r.citations + " ציטוטים"
+                    : r.impressions + " חשיפות · " + r.clicks + " קליקים"}
+                </p>
+                <p>
+                  {day(r.start)} עד {day(r.end)}
+                </p>
+                <p className="text-muted-foreground">
+                  {modes[r.source] ?? "מקור חיצוני"} · נקלט ב־{day(r.at)} ·{" "}
+                  {r.history} ימים
+                </p>
+                {(r.end < sources.cutoff ||
+                  Date.now() - Date.parse(r.at) > 48 * 3600000) && (
+                  <p className="text-amber-800">
+                    מוצג חלון קודם. ממתינים לנתוני מקור עדכניים.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+      <p>
+        Google מדווחת על הופעת קישור בחיפוש AI. Microsoft מדווחת על ציטוטים.
+        אזכור שם הרופאה נבדק בנפרד.
+      </p>
+      {admin && (
+        <p role="status" className="text-muted-foreground">
+          {status}
+        </p>
+      )}
+    </section>
+  );
+}
+export function AnswerAnalyzer({
+  paths,
+  save,
+  disabled,
+}: {
+  paths: Set<string>;
+  save: (rows: Sample[]) => void;
+  disabled: boolean;
+}) {
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [error, setError] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  function preview(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    try {
+      const file = String(form.get("text")).trim();
+      const rows = form.has("batch")
+        ? JSON.parse(file)
+        : [
+            {
+              text: file,
+              engine: form.get("engine"),
+              question: Number(form.get("question")),
+              day: form.get("day"),
+            },
+          ];
+      if (!Array.isArray(rows) || !rows.length || rows.length > 100)
+        throw Error();
+      const result = rows.map((r) =>
+        analyzeAnswer(r.text, r.engine, r.question, r.day, paths, today),
+      );
+      if (
+        new Set(result.map((r) => [r.day, r.engine, r.question].join(":")))
+          .size !== result.length
+      )
+        throw Error();
+      setSamples(result);
+      setError(false);
+    } catch {
+      setSamples([]);
+      setError(true);
+    }
+  }
+  return (
+    <details className="rounded-lg border p-3">
+      <summary>זיהוי אוטומטי של אזכורים וקישורים בתשובות</summary>
+      <p>
+        הדביקו תשובה ציבורית מלאה עם כתובות הקישורים. אין לכלול מידע אישי. הטקסט
+        מנותח בדפדפן בלבד. נשמרים פרטי המדגם, זיהוי השם והקישור הראשון לעמוד
+        מוכר באתר.
+      </p>
+      <form
+        className="grid gap-2 mt-2"
+        onSubmit={preview}
+        onChange={() => {
+          setSamples([]);
+          setError(false);
+        }}
+      >
+        <select
+          className="p-2 border rounded min-w-0 w-full"
+          name="question"
+          aria-label="שאלה לניתוח"
+        >
+          {prompts.map((q, i) => (
+            <option key={q} value={i}>
+              {q}
+            </option>
+          ))}
+        </select>
+        <select
+          className="p-2 border rounded"
+          name="engine"
+          aria-label="מנוע לניתוח"
+        >
+          {engines.map((e) => (
+            <option key={e}>{e}</option>
+          ))}
+        </select>
+        <input
+          aria-label="תאריך התשובה"
+          type="date"
+          name="day"
+          defaultValue={today}
+          max={today}
+        />
+        <label>
+          <input type="checkbox" name="batch" /> ניתוח מערך JSON עם השדות
+          engine, day, question, text. מספר השאלה מתחיל ב־0.
+        </label>
+        <textarea
+          className="border p-2 rounded w-full"
+          name="text"
+          required
+          autoComplete="off"
+          spellCheck={false}
+          rows={4}
+          maxLength={500000}
+          aria-label="תשובה מלאה לניתוח"
+        />
+        <Button type="submit" disabled={disabled}>
+          ניתוח מקומי
+        </Button>
+        {error && (
+          <p role="alert">
+            בדקו את התשובה, התאריך, המנוע ומספר השאלה. אין לכלול שורות כפולות.
+          </p>
+        )}
+        {samples.length > 0 && (
+          <>
+            <p role="status">
+              נותחו {samples.length} תשובות ·{" "}
+              {samples.filter((s) => s.mentioned).length} אזכורי שם ·{" "}
+              {samples.filter((s) => s.cited).length} קישורים לאתר
+            </p>
+            <ul className="max-h-52 overflow-auto break-words">
+              {samples.map((s, i) => (
+                <li key={i}>
+                  {s.engine} · {day(s.day)} · {prompts[s.question]} ·{" "}
+                  {s.mentioned ? "השם מופיע" : "השם לא זוהה"} ·{" "}
+                  {s.cited || "לא זוהה קישור"}
+                </li>
+              ))}
+            </ul>
+            <p>שמירה תחליף תצפית קיימת לאותו יום, מנוע ושאלה.</p>
+            <Button
+              type="button"
+              disabled={disabled}
+              onClick={() => save(samples)}
+            >
+              שמירת תוצאות הניתוח
+            </Button>
+          </>
+        )}
+      </form>
+    </details>
+  );
+}
