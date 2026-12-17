@@ -6,7 +6,7 @@ import ts from "typescript";
 function load(file, globals = {}) {
   const source = readFileSync(file, "utf8").replace(/^import .*public-routes.*;$/m, "const PUBLIC_ROUTES = ['/', '/contact', '/allergist-private'];");
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const context = { exports: {}, URL, URLSearchParams, ...globals };
+  const context = { exports: {}, URL, URLSearchParams, require: name => {assert.equal(name,"./geo/attribution");return load("src/lib/geo/attribution.ts")}, ...globals };
   vm.runInNewContext(js, context, { filename: file });
   return context.exports;
 }

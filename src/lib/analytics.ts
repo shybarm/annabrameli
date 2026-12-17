@@ -1,3 +1,4 @@
+import {sourceMarker} from "./geo/attribution";
 import { PUBLIC_ROUTES } from "@/data/public-routes";
 /**
  * Lightweight analytics helper for Google Tag (gtag.js / GA4).
@@ -138,11 +139,15 @@ export function trackEvent(
 }
 
 /** Preserve only validated acquisition fields; never forward arbitrary URL data. */
+const initialLanding=typeof window==="undefined" ? "" : window.location.pathname;
 export function acquisitionPageLocation(path: string): string | undefined {
   try {
     const url = new URL(path, window.location.origin);
     if (!publicPath(url.href)) return undefined;
     const clean = new URL(url.origin + url.pathname);
+    // Keep the source on the initial GA4 hit only. This never changes the address bar.
+    const ref=sourceMarker(document.referrer);
+    if (ref && url.pathname === initialLanding && !/\/(success|admin)(\/|$)/.test(url.pathname)) clean.searchParams.set("geo_ref",ref);
     const labels = sanitizeAttribution(Object.fromEntries(url.searchParams));
     for (const key of UTM_KEYS) {
       if (labels[key]) clean.searchParams.set(key, labels[key]!);

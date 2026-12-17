@@ -1,3 +1,4 @@
+import type { Audience, Verified } from "./GeoSources";
 import { supabase } from "@/integrations/supabase/client";
 import { cronReport, type Daily } from "@/lib/geo/cron-report";
 import {
@@ -20,6 +21,8 @@ export async function cronSnapshot(pages: Page[]) {
       .select("key,value")
       .in("key", [
         "geo_autopilot:daily",
+        "geo_autopilot:audience",
+        "geo_autopilot:verified-sources",
         archive,
         "geo_autopilot:samples",
         "geo_autopilot:citations",
@@ -53,10 +56,32 @@ export async function cronSnapshot(pages: Page[]) {
   const citations = (settings.data?.find(
     (s) => s.key === "geo_autopilot:citations",
   )?.value ?? []) as unknown as Citation[];
+  const audience = settings.data?.find(
+    (s) => s.key === "geo_autopilot:audience",
+  )?.value as unknown as Audience | undefined;
+  const verified = settings.data?.find(
+    (s) => s.key === "geo_autopilot:verified-sources",
+  )?.value as unknown as Verified | undefined;
+  const report = cronReport(daily, pages);
+  if (verified?.end === report.end) {
+    report.ai = verified.pages;
+    report.aiDaily = verified.totals;
+    const bing = Object.values(verified.bing ?? {});
+    if (bing.length === 28) {
+      report.bing = {
+        impressions: bing.reduce((sum, r) => sum + r.impressions, 0),
+        clicks: bing.reduce((sum, r) => sum + r.clicks, 0),
+      };
+      report.bingStatus = "imported";
+      report.bingDays = bing.length;
+    }
+  }
   return {
+    audience,
+    verified,
     samples,
     citations,
-    report: cronReport(daily, pages),
+    report,
     prior: settings.data?.find((s) => s.key === archive)?.value ?? null,
     queue,
     reviews: [],

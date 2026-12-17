@@ -13,7 +13,7 @@ function loadTsModule(path) {
   const output = ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(output, { exports: module.exports, require: (specifier) => {
+  vm.runInNewContext(output, { URL, exports: module.exports, require: (specifier) => {
     if (specifier === './editorial-articles') return loadTsModule('../src/data/editorial-articles.ts');
     if (specifier === './blog-articles') return loadTsModule('../src/data/blog-articles.ts');
     throw new Error(`Unexpected test dependency: ${specifier}`);
@@ -24,6 +24,7 @@ const context = vm.createContext({ exports: {}, URL, URLSearchParams,
   document: { referrer: 'https://example.com/private?email=patient@example.com' },
   sessionStorage: { getItem: () => null, setItem: () => {} },
   require: (specifier) => {
+    if (specifier === './geo/attribution') return loadTsModule('../src/lib/geo/attribution.ts');
     assert.equal(specifier, '@/data/public-routes');
     return loadTsModule('../src/data/public-routes.ts');
   }, window: {
@@ -62,6 +63,12 @@ assert.equal(safe.utm_source, 'google');
 assert.equal(safe.utm_campaign, undefined);
 assert.equal(safe.landing_page, '/about');
 assert.equal(safe.referrer, 'https://example.com');
+context.document.referrer = 'https://chatgpt.com/private?secret=123';
+trackPageView('/about?geo_ref=bing');
+assert.equal(calls.at(-1)[2].page_location, 'https://ihaveallergy.com/about?geo_ref=chatgpt');
+assert.ok(!JSON.stringify(calls.at(-1)).includes('secret=123'));
+trackPageView('/contact');
+assert.equal(calls.at(-1)[2].page_location, 'https://ihaveallergy.com/contact');
 delete context.window.gtag;
 assert.doesNotThrow(() => trackPageView('/contact'));
 delete context.window;

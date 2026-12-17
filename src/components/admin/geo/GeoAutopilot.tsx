@@ -1,3 +1,5 @@
+import { GeoMailReview } from "./GeoMailReview";
+import { GeoSources, type Audience, type Verified } from "./GeoSources";
 import { useAuth } from "@/hooks/useAuth";
 import { cronSnapshot, saveMeasurements } from "./cronSnapshot";
 import {
@@ -41,6 +43,8 @@ import {
 type Snapshot = {
   report: Report | null;
   prior: unknown;
+  audience?: Audience;
+  verified?: Verified;
   organicDays?: number;
   organicSessions?: number | null;
   queue?: Draft[];
@@ -330,6 +334,8 @@ export function GeoAutopilot() {
                     proposals,
                     samples,
                     citations,
+                    audience: data?.audience,
+                    verified: data?.verified,
                     organicDays: data?.organicDays,
                     organicSessions: data?.organicSessions,
                   },
@@ -387,7 +393,7 @@ export function GeoAutopilot() {
           {period && period !== end && <>דוח המקורות עד {date(period)} · </>}
           {edge
             ? "נתוני AI כלולים בסך החיפוש. אירועי פנייה אינם ספירת מטופלים."
-            : "הנתונים כוללים את כלל החיפוש בגוגל. אין מדידה נפרדת של תשובות AI בחיבור הנוכחי."}
+            : "כניסות מעוזרי AI מתעדכנות מדי יום. דוח החשיפות בתכונות AI של גוגל מוצג בנפרד עם תאריכי המדידה."}
         </div>
       </section>
       <div aria-live="polite" className="space-y-2">
@@ -400,7 +406,7 @@ export function GeoAutopilot() {
         )}
         {GEO_RUN_APPROVED && !edge && report && (
           <p className="bg-muted p-3 rounded-lg">
-            הסריקה רצה מדי יום ב־Supabase בין 04:48 ל־04:54 לפי UTC. הרענון מציג
+            הסריקה רצה מדי יום ב־Supabase בין 04:48 ל־04:56 לפי UTC. הרענון מציג
             את הדוח שנשמר.{" "}
             {persist
               ? "תצפיות ודוחות מיובאים נשמרים לצוות."
@@ -516,6 +522,8 @@ export function GeoAutopilot() {
                         </span>
                       ) : !valid ? (
                         <span>ממתין לאימות גרסה</span>
+                      ) : !edge && data ? (
+                        <GeoMailReview key={p.id} item={p} admin={isAdmin} />
                       ) : !data?.canReview ? (
                         <span>ממתין לאנה</span>
                       ) : pending !== p.id ? (
@@ -574,7 +582,9 @@ export function GeoAutopilot() {
                       ? verdict.state === "approved"
                         ? "אושרה ליישום"
                         : "נדחתה"
-                      : "ממתינה לבדיקה"}
+                      : edge
+                        ? "ממתינה לבדיקה"
+                        : "בדיקת גרסה"}
                   </summary>
                   <div className="space-y-3 pb-3">
                     {d.sections.map((section, index) => (
@@ -585,6 +595,7 @@ export function GeoAutopilot() {
                         </p>
                       </div>
                     ))}
+                    {!edge && <GeoMailReview item={d} admin={isAdmin} />}
                     {data.canReview &&
                       !verdict &&
                       (pending !== d.hash ? (
@@ -642,12 +653,17 @@ export function GeoAutopilot() {
           </div>
           <p className="flex items-start gap-2 mt-3 text-muted-foreground">
             <ShieldCheck size={18} className="shrink-0" />
-            {!edge || !data?.configured
-              ? "נדרשים שירות פעיל וחשבון מאומת של אנה. אישורים חסומים."
-              : "רק אנה יכולה לאשר נוסח. שום שינוי רפואי אינו מתפרסם אוטומטית."}
+            {!edge
+              ? "רק החלטה עם חתימה תקפה מחשבונה של אנה תואמת לגרסה שנבדקה. אישור אינו מפרסם תוכן."
+              : !data?.configured
+                ? "אישורים חסומים."
+                : "רק אנה יכולה לאשר נוסח. שום שינוי רפואי אינו מתפרסם אוטומטית."}
           </p>
         </section>
         <aside className="space-y-4 min-w-0">
+          {!edge && (
+            <GeoSources audience={data?.audience} verified={data?.verified} />
+          )}
           <div>
             <h3 className="font-bold text-lg">מקורות ופניות</h3>
             <Measurements
@@ -662,56 +678,71 @@ export function GeoAutopilot() {
                       ] as [string, string | number],
                     ]
                   : []),
+                ...(edge
+                  ? ([
+                      [
+                        "Google AI · קליקים",
+                        ai.length
+                          ? ai.reduce((n, r) => n + r.clicks, 0)
+                          : "אין נתון",
+                      ],
+                      [
+                        "Bing · חשיפות",
+                        report?.bing?.impressions ??
+                          (report?.bingStatus === "missing"
+                            ? "נדרש חיבור"
+                            : "אין נתון"),
+                      ],
+                      ["Bing · קליקים", report?.bing?.clicks ?? "אין נתון"],
+                    ] as [string, number | string][])
+                  : []),
                 [
-                  "Google AI · קליקים",
-                  ai.length ? ai.reduce((n, r) => n + r.clicks, 0) : "אין נתון",
-                ],
-                [
-                  "Bing · חשיפות",
-                  report?.bing?.impressions ??
-                    (report?.bingStatus === "missing"
-                      ? "נדרש חיבור"
-                      : "אין נתון"),
-                ],
-                ["Bing · קליקים", report?.bing?.clicks ?? "אין נתון"],
-                [
-                  "Microsoft · ציטוטים מדווחים",
+                  "ציטוטים לפי עמוד בקובץ ידני",
                   citations.length
                     ? citations.reduce((n, r) => n + r.citations, 0)
                     : "ללא דוח",
                 ],
-                [
-                  "לחיצות טלפון",
-                  leads?.reduce((n, r) => n + r.phone_click, 0) ?? "אין נתון",
-                ],
-                [
-                  "לחיצות WhatsApp",
-                  leads?.reduce((n, r) => n + r.whatsapp_click, 0) ??
-                    "אין נתון",
-                ],
-                [
-                  "שליחות טופס",
-                  leads?.reduce((n, r) => n + r.contact_form_submitted, 0) ??
-                    "אין נתון",
-                ],
-                [
-                  "שליחות זימון",
-                  leads?.reduce((n, r) => n + r.booking_submitted, 0) ??
-                    "אין נתון",
-                ],
+                ...(edge
+                  ? ([
+                      [
+                        "לחיצות טלפון",
+                        leads?.reduce((n, r) => n + r.phone_click, 0) ??
+                          "אין נתון",
+                      ],
+                      [
+                        "לחיצות WhatsApp",
+                        leads?.reduce((n, r) => n + r.whatsapp_click, 0) ??
+                          "אין נתון",
+                      ],
+                      [
+                        "שליחות טופס",
+                        leads?.reduce(
+                          (n, r) => n + r.contact_form_submitted,
+                          0,
+                        ) ?? "אין נתון",
+                      ],
+                      [
+                        "שליחות זימון",
+                        leads?.reduce((n, r) => n + r.booking_submitted, 0) ??
+                          "אין נתון",
+                      ],
+                    ] as [string, number | string][])
+                  : []),
               ]}
             />
             {!!report?.bingDays && (
               <span>כיסוי Bing של {report.bingDays} ימים</span>
             )}
-            <details>
-              <summary>ביקורים לפי מקור ב־GA4</summary>
-              {Object.keys(report?.referrals ?? {}).length ? (
-                <Measurements items={Object.entries(report.referrals)} />
-              ) : (
-                <p>טרם התקבלו ביקורים מיוחסים.</p>
-              )}
-            </details>
+            {edge && (
+              <details>
+                <summary>ביקורים לפי מקור ב־GA4</summary>
+                {Object.keys(report?.referrals ?? {}).length ? (
+                  <Measurements items={Object.entries(report.referrals)} />
+                ) : (
+                  <p>טרם התקבלו ביקורים מיוחסים.</p>
+                )}
+              </details>
+            )}
           </div>
           <div className="bg-muted/40 rounded-xl p-4">
             <h3 className="font-bold">בדיקת פרסום</h3>

@@ -25,7 +25,7 @@ const store = new Map(), scripts = [];
 const doc = { referrer:"https://example.com/?s=secret", head:{appendChild:s=>scripts.push(s)}, createElement:()=>({}) };
 const ctx = vm.createContext({window:{location:loc},document:doc,URL,URLSearchParams,exports:{},
   sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
-  require:()=>({PUBLIC_ROUTES:["/allergist-private"]})});
+  require:name=>name==="./geo/attribution"?vm.runInNewContext(js("src/lib/geo/attribution.ts")+";exports",{exports:{},URL}):({PUBLIC_ROUTES:["/allergist-private"]})});
 vm.runInContext(js("src/lib/analytics.ts"),ctx);
 const helpers = ctx.exports;
 ctx.exports = {}; ctx.require = () => helpers;
