@@ -1,4 +1,4 @@
-import { getStoredUtm } from "@/lib/analytics";
+import { privateWhatsAppUrl } from "@/lib/clinic-whatsapp";
 import { FormEvent, useRef, useState } from "react";
 import { submissionAttempt, type SubmissionAttempt } from "@/lib/submission-attempt";
 import { ClinicDetails } from "@/components/ClinicDetails";
@@ -9,6 +9,7 @@ import {
   Baby,
   CheckCircle2,
   MapPin,
+  MessageCircle,
   Phone,
   Send,
   ShieldCheck,
@@ -21,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { trackEvent, trackPhoneClick } from "@/lib/analytics";
+import { getStoredUtm, trackEvent, trackPhoneClick, trackWhatsAppClick } from "@/lib/analytics";
 import {
   buildBreadcrumbSchema,
   buildFaqSchema,
@@ -31,6 +32,17 @@ import {
 const CANONICAL_URL = "https://ihaveallergy.com/allergist-private";
 const PHONE_DISPLAY = "055-507-0399";
 const PHONE_E164 = "+972555070399";
+
+function WhatsAppButton({ placement }: { placement: "hero" | "form" }) {
+  return <Button type="button" size="lg" className="bg-[#08775d] px-5 text-white hover:bg-[#06634d]"
+    onClick={() => {
+      trackWhatsAppClick("private_allergist_" + placement);
+      window.location.assign(privateWhatsAppUrl(window.location.search));
+    }}>
+    <MessageCircle className="ml-2 h-5 w-5" aria-hidden="true" />
+    בירור תור בוואטסאפ
+  </Button>;
+}
 
 const faqs = [
   {
@@ -192,7 +204,8 @@ export default function PrivateAllergistLanding() {
               <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground md:text-xl">
                 ייעוץ אצל ד״ר אנה ברמלי, מומחית ברפואת ילדים, אלרגיה ואימונולוגיה קלינית. הבירור מתחיל בסיפור הרפואי ובתסמינים, ורק לאחר מכן מותאמות הבדיקות והמלצות ההמשך.
               </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <WhatsAppButton placement="hero" />
                 <Button size="lg" asChild>
                   <a
                     href={`tel:${PHONE_E164}`}
@@ -201,7 +214,7 @@ export default function PrivateAllergistLanding() {
                     <Phone className="ml-2 h-5 w-5" /> התקשרו למרפאה
                   </a>
                 </Button>
-                <Button size="lg" variant="outline" asChild>
+                <Button size="lg" variant="outline" className="px-4" asChild>
                   <a href="#contact-form">השאירו פרטים</a>
                 </Button>
               </div>
@@ -325,7 +338,8 @@ export default function PrivateAllergistLanding() {
               השאירו פרטים ונחזור אליכם לתיאום. אין צורך למסור מידע רפואי רגיש בטופס.
             </p>
             <div className="rounded-2xl border border-primary/20 bg-accent/50 p-5">
-              <p className="font-semibold">מעדיפים לדבר?</p>
+              <p className="mb-3 font-semibold">מעדיפים לדבר?</p>
+              <div><WhatsAppButton placement="form" /></div>
               <a
                 href={`tel:${PHONE_E164}`}
                 onClick={() => trackPhoneClick("private_allergist_contact", PHONE_E164)}

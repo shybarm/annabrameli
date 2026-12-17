@@ -29,6 +29,13 @@
       "when": 1797320535400,
       "tag": "0003_owner_callback_followup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797502924276,
+      "tag": "0004_tel_aviv_intake",
+      "breakpoints": true
     }
   ]
 }

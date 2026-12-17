@@ -34,9 +34,30 @@ const scheduledCall=calls.find(c=>c.name==='schedule_clinic_referral');assert.eq
 for(const state of ['duplicate','suppressed']) {scheduled=state;assert.equal((await call()).status,200);assert.equal(sends.length,0);}
 rpcError={code:'XX000'};assert.equal((await call()).status,503);assert.equal(sends.length,0);
 rpcError=null;scheduled='disabled';assert.equal((await call()).status,200);assert.equal(sends.length,1); // Existing fallback stays available.
-const count=calls.length;await call({event:'NOTIFY_INTERNAL',internal:'101'});assert.equal(calls.length,count+1);assert.equal(calls.at(-1).name,'record_clinic_lead');assert.equal(sends.length,2);
-await call({event:'NOTIFY_START'});assert.equal(calls.at(-1).name,'record_clinic_lead');assert.equal(sends.length,2);
-await call({event:'NOTIFY_END',duration:'62'});assert.equal(calls.at(-1).args.p_metadata.duration,'62');assert.equal(sends.length,2);
+// Internal 101 on the shared menu must not resend the old referral.
+const count=calls.length;
+await call({event:'NOTIFY_INTERNAL',internal:'101'});
+assert.equal(calls.length,count+1);
+assert.equal(calls.at(-1).name,'record_clinic_lead');
+assert.equal(sends.length,1);
+const menu=await (await call({event:'NOTIFY_START'})).json();
+assert.equal(menu.wait_dtmf.name,'clinica_menu');
+assert.equal(menu.wait_dtmf.default,'100');
+scheduled='queued';
+const press=(digits, name='clinica_menu')=>call({'wait_dtmf[name]':name,'wait_dtmf[digits]':digits});
+assert.equal((await (await press('1')).json()).wait_dtmf.name,'clinic_done');
+assert.equal(calls.at(-1).name,'queue_clinica_callback');
+assert.equal(calls.at(-1).args.p_route,'tel_aviv');
+assert.equal((await (await press('2')).json()).wait_dtmf.name,'clinica_hod_consent');
+assert.equal(calls.at(-1).name,'record_clinic_lead');
+assert.deepEqual(await (await press('0')).json(),{redirect:'100'});
+await press('1','clinica_hod_consent');
+assert.equal(calls.at(-1).args.p_route,'hod_to_tel_aviv');
+scheduled='duplicate';
+assert.equal((await (await press('1')).json()).wait_dtmf.name,'clinic_done');
+await call({event:'NOTIFY_END',duration:'62'});
+assert.equal(calls.at(-1).args.p_metadata.duration,'62');
+assert.equal(sends.length,1);
 
 let contactCalls=[], emails=0, mailError=null, storageError=null, contactActions=[];
 const contactTable={select(){return this;},eq(){return this;},limit(){return this;},async maybeSingle(){return {data:null};}};
@@ -56,6 +77,7 @@ mailError=null;
 assert.equal((await contact(undefined)).status,200);
 assert.equal(contactCalls.filter(c=>c.name==='schedule_clinic_contact').length,4);
 const waitlistHandler=await handler('supabase/functions/notify-waitlist/index.ts',{
+ readLeadAttribution:()=>({source:'waitlist',labels:{},referrer:''}),
  Resend:class {emails={send:async()=>({error:null})};},
  createClient:()=>({from:()=>contactTable,rpc:async(name,args)=>{contactCalls.push({name,args});return {data:true,error:null};}})
 });

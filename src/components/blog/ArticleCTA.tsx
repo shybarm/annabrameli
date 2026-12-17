@@ -12,7 +12,7 @@ export const ArticleCTA = ({ variant = "inline" }: ArticleCTAProps) => {
   // Fire-and-forget: trackWhatsAppClick swallows its own errors, so the link
   // navigates exactly as before whether or not analytics is available.
   const handleWhatsAppClick = () =>
-    trackWhatsAppClick(`article_cta_${variant}`, whatsappUrl);
+    trackWhatsAppClick(`article_cta_${variant}`);
 
   if (variant === "section") {
     return (

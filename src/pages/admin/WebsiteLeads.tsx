@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { inboundSource, sourceLabels } from '@/lib/clinic-whatsapp';
+import { PaidEnquiries } from '@/components/admin/PaidEnquiries';
 import { LeadDocuments } from '@/components/admin/LeadDocuments';
 import { deliveryStatuses, leadChannels, leadDate, leadDb, leadSearchFilter, leadStatuses, type ClinicLead, type LeadEvent } from '@/lib/lead-api';
 
@@ -50,6 +52,7 @@ export default function WebsiteLeads() {
       <div><h1 className="text-2xl font-bold">לידים מהאתר</h1><p className="mt-1 text-sm text-muted-foreground">כל הפניות למרפאה: טלפון, וואטסאפ, טפסים ובקשות תור. לכל פונה תיק עם היסטוריה ומסמכים.</p></div>
       <Button variant="outline" size="sm" onClick={() => { leads.refetch(); selected.refetch(); }} disabled={leads.isFetching}><RefreshCw className="h-4 w-4" aria-hidden="true" />רענון</Button>
     </header>
+    <PaidEnquiries userId={user?.id} />
     <div className="grid items-start gap-5 xl:grid-cols-[330px_minmax(0,1fr)]">
       <aside className="space-y-4 rounded-2xl border bg-card p-4">
         <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true" /><Input className="pr-9" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} placeholder="חיפוש שם, טלפון או נושא" aria-label="חיפוש לידים" /></div>
@@ -201,10 +204,11 @@ function LeadTimeline({ leadId }: { leadId: string }) {
     {!events.isPending && !events.isError && !entries.length && <p className="text-muted-foreground">עדיין אין אירועים מתועדים בפנייה.</p>}
     <ol className="space-y-3">{entries.map(event => {
       const metadata = event.metadata || {};
+      const source = inboundSource(event);
       const outgoing = metadata.direction === 'outgoing';
       const status = event.delivery_status || (typeof metadata.status === 'string' ? metadata.status : '');
       return <li key={event.id} className={`rounded-xl border p-3 sm:p-4 ${event.channel === 'whatsapp' && outgoing ? 'border-primary/15 bg-primary/5' : 'bg-background'}`}>
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><Badge variant="outline">{leadChannels[event.channel] || 'פנייה למרפאה'}</Badge><span>{leadDate(event.occurred_at)}</span>{event.channel === 'whatsapp' && <span>{outgoing ? 'המרפאה' : 'הפונה'}</span>}{status && deliveryStatuses[status] && <span>{deliveryStatuses[status]}</span>}{metadata.kind === 'message_revision' && <span>עדכון תוכן ההודעה</span>}</div>
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><Badge variant="outline">{leadChannels[event.channel] || 'פנייה למרפאה'}</Badge>{source && <Badge variant="secondary">{sourceLabels[source]}</Badge>}<span>{leadDate(event.occurred_at)}</span>{event.channel === 'whatsapp' && <span>{outgoing ? 'המרפאה' : 'הפונה'}</span>}{status && deliveryStatuses[status] && <span>{deliveryStatuses[status]}</span>}{metadata.kind === 'message_revision' && <span>עדכון תוכן ההודעה</span>}</div>
         {(event.channel !== 'whatsapp' || metadata.kind !== 'message') && typeof metadata.submitted_name === 'string' && metadata.submitted_name && <p className="mb-1 text-sm font-medium">{metadata.submitted_name}</p>}
         {(metadata.kind === 'profile' || metadata.kind === 'profile_update') && !event.subject && !event.body && <p className="text-sm text-muted-foreground">פרטי הפונה עודכנו.</p>}
         {metadata.kind === 'conversation' && !event.subject && !event.body && <p className="text-sm text-muted-foreground">נפתחה פנייה למרפאה.</p>}

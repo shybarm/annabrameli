@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { SchemaMarkup } from "@/components/seo/SchemaMarkup";
 import { buildBreadcrumbSchema } from "@/utils/medicalSchema";
-import { trackEvent } from "@/lib/analytics";
+import { trackEvent, trackPhoneClick } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
 
 const contactInfo = [
@@ -265,6 +265,7 @@ const Contact = () => {
                     <a
                       key={item.title}
                       href={item.href}
+                      onClick={item.icon === Phone ? () => trackPhoneClick("contact_page", CLINIC.phoneE164) : undefined}
                       target={item.icon === MapPin ? "_blank" : undefined}
                       rel={item.icon === MapPin ? "noopener noreferrer" : undefined}
                       className="flex items-start gap-4 group"

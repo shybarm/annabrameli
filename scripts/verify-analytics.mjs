@@ -14,6 +14,7 @@ function loadTsModule(path) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   vm.runInNewContext(output, { exports: module.exports, require: (specifier) => {
+    if (specifier === './editorial-articles') return loadTsModule('../src/data/editorial-articles.ts');
     if (specifier === './blog-articles') return loadTsModule('../src/data/blog-articles.ts');
     throw new Error(`Unexpected test dependency: ${specifier}`);
   } });

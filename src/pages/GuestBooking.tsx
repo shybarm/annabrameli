@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Stethoscope, Calendar as CalendarIcon, Clock, ArrowRight, CheckCircle, Upload, X, FileText, MapPin, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
-import { getStoredUtm, trackEvent } from '@/lib/analytics';
+import { getStoredUtm, trackEvent, trackPhoneClick } from '@/lib/analytics';
 
 // hCaptcha site key (publishable)
 const HCAPTCHA_SITE_KEY = '56fe4e12-298c-4890-8ec0-eaeec68478c0';
@@ -398,7 +398,7 @@ export default function GuestBooking() {
           </div>
           <p className="text-muted-foreground">ד״ר אנה ברמלי מקבלת ילדים ומבוגרים במרפאה הפרטית ב{CLINIC.address}.</p>
           <p className="text-muted-foreground">נכון להיום אין למרפאה הסדר עם קופות החולים.</p>
-          <p className="mt-2">לתיאום תור בטלפון: <a href={`tel:${CLINIC.phoneE164}`} dir="ltr" className="text-medical-700 underline">{CLINIC.phone}</a></p>
+          <p className="mt-2">לתיאום תור בטלפון: <a href={`tel:${CLINIC.phoneE164}`} onClick={() => trackPhoneClick("booking_page", CLINIC.phoneE164)} dir="ltr" className="text-medical-700 underline">{CLINIC.phone}</a></p>
         </div>
 
         {/* Trust + clarity block - what this is, what to bring, when ER instead */}

@@ -24,14 +24,14 @@
  * stored verbatim and never converted, so the two calendars can differ by up to
  * one day - account for that when joining, rather than shifting either one.
  *
- * Auth: staff JWT or the internal cron token. verify_jwt stays true.
+ * Auth: staff JWT, server credentials, or one-time scheduled job proof. verify_jwt stays true.
  *
- * Required secrets: GOOGLE_SERVICE_ACCOUNT_JSON, GA4_PROPERTY_ID,
- * REMINDER_INTERNAL_TOKEN.
+ * Required secrets: GOOGLE_SERVICE_ACCOUNT_JSON, GA4_PROPERTY_ID.
  */
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { canSyncGoogle, claimGoogleSync } from "../_shared/google-sync-auth.ts";
 import { getGoogleAccessToken, logSyncRun } from "../_shared/google-auth.ts";
 import { normalizeUrl } from "../_shared/url-normalize.ts";
 
@@ -117,39 +117,14 @@ serve(async (req) => {
   }
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
 
-  // --- Authorisation (identical rule to gsc-sync) ---------------------------
-  const cronToken = Deno.env.get("REMINDER_INTERNAL_TOKEN");
-  const providedToken = req.headers.get("x-internal-token");
-  let authorised = Boolean(cronToken && providedToken && providedToken === cronToken);
-
-  // Scheduled pg_cron runs authenticate with the service role key held in the
-  // database vault; they have no user JWT and no access to the internal token.
-  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!authorised && bearer) {
-    if (bearer === SERVICE_ROLE) {
-      authorised = true;
-    } else {
-      // Vault-held keys may be rotated/alternate service keys: accept any token
-      // whose JWT payload carries the service_role claim.
-      try {
-        const payload = JSON.parse(atob(bearer.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-        if (payload?.role === "service_role") authorised = true;
-      } catch (_) { /* not a JWT */ }
+  const nonce = req.headers.get("x-google-sync-nonce");
+  if (nonce !== null) {
+    if (req.method !== "POST" || !await claimGoogleSync(supabase, "ga4-sync", nonce)) {
+      return respond({ error: "Invalid or expired sync grant" }, 403);
     }
+  } else if (!await canSyncGoogle(supabase, req.headers, SERVICE_ROLE)) {
+    return respond({ error: "Not authorised" }, 403);
   }
-
-  if (!authorised) {
-    const jwt = bearer;
-    if (jwt) {
-      const { data: userData } = await supabase.auth.getUser(jwt);
-      const userId = userData?.user?.id;
-      if (userId) {
-        const { data: isStaff } = await supabase.rpc("is_staff", { _user_id: userId });
-        authorised = Boolean(isStaff);
-      }
-    }
-  }
-  if (!authorised) return respond({ error: "Not authorised" }, 403);
 
   const propertyId = Deno.env.get("GA4_PROPERTY_ID");
   if (!propertyId) {
@@ -165,7 +140,10 @@ serve(async (req) => {
   }
 
   try {
-    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    // Scheduled requests can only run the fixed incremental report.
+    const body = nonce !== null
+      ? { mode: "sync", startDate: "3daysAgo", endDate: "yesterday" }
+      : req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const mode: string = body.mode ?? "sync";
     const windowDays = Number(body.windowDays) || DEFAULT_WINDOW_DAYS;
     const dateRanges = body.startDate && body.endDate

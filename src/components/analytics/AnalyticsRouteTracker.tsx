@@ -1,29 +1,23 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { startWebsiteCallTracking } from "@/lib/website-call-tracking";
-import { captureUtmFromUrl, trackPageView } from "@/lib/analytics";
+import { captureUtmFromUrl, trackPageView, publicPath } from "@/lib/analytics";
+import { setPublicMeasurement } from "@/lib/public-measurement";
 
-/**
- * Captures UTM attribution on first landing and sends a GA4 page_view
- * on every SPA route change. Mount once inside <BrowserRouter>.
- */
 export const AnalyticsRouteTracker = () => {
-  const location = useLocation();
-
-  // Capture UTM params on initial mount (first session landing).
+  const { pathname, search } = useLocation();
+  const previous = useRef<string>();
   useEffect(() => {
+    setPublicMeasurement(pathname);
+    if (!publicPath(pathname)) {
+      previous.current = undefined;
+      return;
+    }
     captureUtmFromUrl();
-  }, []);
-
-  useEffect(() => {
-    // Re-check on every navigation in case the user lands deep with UTM.
-    captureUtmFromUrl();
-  }, [location.pathname, location.search]);
-
-  useEffect(() => {
-    trackPageView(location.pathname + location.search);
+    const path = pathname + search;
+    if (previous.current !== path) trackPageView(path);
+    previous.current = path;
     return startWebsiteCallTracking();
-  }, [location.pathname, location.search]);
-
+  }, [pathname, search]);
   return null;
 };

@@ -278,37 +278,23 @@ export default function AdminDashboard() {
                 <div className="flex-1">
                   <div className={cn(
                     "font-bold text-foreground",
-                    analyticsData?.available === false && !analyticsLoading
-                      ? "text-base py-2"
-                      : "text-3xl"
+                    !analyticsData && !analyticsLoading ? 'text-base py-2' : 'text-3xl'
                   )}>
-                    {analyticsLoading
-                      ? '...'
-                      : analyticsData?.available
-                        ? analyticsData.visitors.today
-                        : 'אין נתונים זמינים'}
+                    {analyticsLoading ? '...' : analyticsData?.sessions ?? 'אין נתונים זמינים'}
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {analyticsData?.available === false && !analyticsLoading
-                      ? analyticsData.unavailableReason ?? 'מבקרים באתר היום'
-                      : 'מבקרים באתר היום'}
+                    {analyticsData ? 'ביקורים באתר ב־' + analyticsData.date : 'ביקורים באתר'}
                   </p>
+                  {analyticsData?.stale && <p className="text-xs text-amber-700">ממתין לעדכון הנתונים</p>}
                 </div>
-                {analyticsData?.available && !analyticsLoading && (
-                  <div className={cn(
+                {analyticsData?.change != null && (
+                  <div title="לעומת היום הקודם" className={cn(
                     "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full",
-                    analyticsData.visitors.trend === 'up' 
-                      ? "bg-green-100 text-foreground"
-                      : analyticsData.visitors.trend === 'down'
-                        ? "bg-gray-100 text-gray-600"
-                        : "bg-gray-100 text-gray-600"
+                    analyticsData.change > 0 ? "bg-green-100 text-foreground" : "bg-gray-100 text-gray-600"
                   )}>
-                    {analyticsData.visitors.trend === 'up' ? (
-                      <TrendingUp className="h-3 w-3" />
-                    ) : analyticsData.visitors.trend === 'down' ? (
-                      <TrendingDown className="h-3 w-3" />
-                    ) : null}
-                    <span>{analyticsData.visitors.change}</span>
+                    {analyticsData.change > 0 ? <TrendingUp className="h-3 w-3" /> :
+                      analyticsData.change < 0 ? <TrendingDown className="h-3 w-3" /> : null}
+                    <span>{Math.abs(analyticsData.change)}</span>
                   </div>
                 )}
               </div>

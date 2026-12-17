@@ -1,7 +1,7 @@
 import { PUBLIC_ROUTES } from "@/data/public-routes";
 /**
  * Lightweight analytics helper for Google Tag (gtag.js / GA4).
- * The base script is loaded in index.html with measurement ID G-671NNHCM9J.
+ * Only public pages initialise the Google tag.
  *
  * Use trackEvent(...) to fire custom conversions. In GA4 you can mark
  * any of these events as a "Conversion" from the Admin UI.
@@ -184,10 +184,19 @@ export function trackPageView(path: string): void {
  * contacting the clinic, and counting the two together would inflate this
  * number with traffic that never reached the practice.
  */
-export function trackWhatsAppClick(location: string, destinationUrl: string): void {
+export function trackWhatsAppClick(location: string): void {
+  if (typeof window === "undefined" || !publicPath(window.location.pathname)) return;
+  // Suppress double taps for one campaign in the same tab, never navigation.
+  try {
+    const key = "wa-intent:" + (getStoredUtm().utm_campaign || window.location.pathname);
+    const previous = Number(sessionStorage.getItem(key));
+    if (previous && Date.now() - previous < 30 * 60_000) return;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch { /* Storage is optional. */ }
   trackEvent("whatsapp_click", {
     cta_location: location,
-    destination_url: destinationUrl,
+    destination_url: "https://wa.me/",
+    transport_type: "beacon",
     page_path: typeof window !== "undefined" ? window.location.pathname : undefined,
     event_category: "conversion",
   });
@@ -199,10 +208,11 @@ export function trackWhatsAppClick(location: string, destinationUrl: string): vo
  * Not fired from the admin area - staff dialling a patient is an internal
  * action, not a conversion, and it sits next to patient data.
  */
-export function trackPhoneClick(location: string, phoneNumber: string): void {
+export function trackPhoneClick(location: string, _phoneNumber: string): void {
   trackEvent("phone_click", {
     cta_location: location,
-    destination_url: `tel:${phoneNumber}`,
+    destination_url: "tel:",
+    transport_type: "beacon",
     page_path: typeof window !== "undefined" ? window.location.pathname : undefined,
     event_category: "conversion",
   });

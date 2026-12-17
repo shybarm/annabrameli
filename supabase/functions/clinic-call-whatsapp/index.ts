@@ -140,6 +140,15 @@ Deno.serve(async (request) => {
     const booked = await db.rpc("queue_clinica_callback", { p_phone: phone, p_call_hash: hash,
       p_route: name === "clinica_menu" ? "tel_aviv" : "hod_to_tel_aviv" });
     if (booked.error) return new Response(null, { status: 503 });
+    // Accepted into the outbox is not a delivery, a reply or a paid conversion.
+    // Never delay the voice prompt while measuring. Replays and previews do not count.
+    if (booked.data === "queued" && phone !== "972525916393") {
+      const runtime = (globalThis as typeof globalThis & {
+        EdgeRuntime?: { waitUntil: (task: Promise<void>) => void };
+      }).EdgeRuntime;
+      const task = measureCall("scheduled").catch(() => {});
+      runtime?.waitUntil(task);
+    }
     return ["queued", "duplicate"].includes(booked.data) ? confirmed() : Response.json({ redirect: "100" });
   }
   if (event === "NOTIFY_IVR" && name === "clinic_menu" && digits !== "1") {
