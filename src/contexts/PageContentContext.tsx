@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { CURRENT_PAGE_CONTENT, type CurrentPageSection } from '@/data/geo-current-page-content';
+import { PUBLISHED_SECTIONS } from '@/data/geo-published';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeContentSections } from '@/lib/content-style';
 
@@ -53,52 +54,18 @@ export function PageContentProvider({ children }: { children: ReactNode }) {
   const [overrides, setOverrides] = useState<PageContentOverrides>({});
 
   useEffect(() => {
-    let isMounted = true;
-
-    const hydrateOverrides = async () => {
-      try {
-        let rows: Array<{ page_id: string; sections: CurrentPageSection[] }> = [];
-
-        const { data: functionData, error: functionError } = await supabase.functions.invoke('get-page-content-overrides');
-
-        if (!functionError && Array.isArray(functionData?.overrides)) {
-          rows = functionData.overrides.filter((row: { version_label?: string }) => row.version_label === "applied");
-        } else {
-          const { data: directData, error: directError } = await supabase
-            .from('page_content_overrides' as any)
-            .select('page_id, sections')
-            .eq('version_label', 'applied');
-
-          if (directError) throw directError;
-          rows = ((directData ?? []) as unknown[]).map((row) => {
-            const typedRow = row as { page_id: string; sections: CurrentPageSection[] };
-            return {
-              page_id: typedRow.page_id,
-              sections: typedRow.sections,
-            };
-          });
-        }
-
-        if (!isMounted || rows.length === 0) return;
-
-        const nextOverrides = rows.reduce<PageContentOverrides>((acc, row) => {
-          if (row?.page_id && Array.isArray(row.sections)) {
-            acc[row.page_id] = normalizeContentSections(row.sections);
-          }
-          return acc;
-        }, {});
-
-        setOverrides((prev) => ({ ...nextOverrides, ...prev }));
-      } catch (error) {
-        console.error('Failed to hydrate page content overrides:', error);
+    // Editor state is private. Never fetch or hydrate it on public pages.
+    if (!window.location.pathname.startsWith('/admin/geo')) return;
+    let cancelled = false;
+    void supabase.from('page_content_overrides').select('page_id, sections').then(({data}) => {
+      if (cancelled || !data) return;
+      const drafts: PageContentOverrides = {};
+      for (const row of data) {
+        if (Array.isArray(row.sections)) drafts[row.page_id] = normalizeContentSections(row.sections as unknown as CurrentPageSection[]);
       }
-    };
-
-    hydrateOverrides();
-
-    return () => {
-      isMounted = false;
-    };
+      setOverrides(prev => ({ ...drafts, ...prev }));
+    });
+    return () => { cancelled = true; };
   }, []);
 
   const getSections = useCallback((pageId: string): CurrentPageSection[] => {
@@ -142,7 +109,7 @@ export function PageContentProvider({ children }: { children: ReactNode }) {
         .from('page_content_overrides' as any)
         .select('page_id, sections, version_label')
         .in('page_id', candidates)
-        .eq('version_label', 'applied')
+        .eq('version_label', 'draft')
         .order('updated_at', { ascending: false })
         .limit(1);
 
@@ -165,19 +132,13 @@ export function PageContentProvider({ children }: { children: ReactNode }) {
 }
 
 export function usePageContent(pageId: string) {
-  const ctx = useContext(PageContentContext);
-  if (!ctx) {
-    // Fallback if not wrapped in provider
-    return {
-      sections: getSectionsForPage(CURRENT_PAGE_CONTENT, pageId),
-      getSection: (index: number) => getSectionsForPage(CURRENT_PAGE_CONTENT, pageId)[index],
-      hasOverride: false,
-    };
-  }
+  // An editor navigating back to the public site cannot leak preview state.
+  const release = getSectionsForPage(PUBLISHED_SECTIONS, pageId);
+  const sections = release.length ? release : getSectionsForPage(CURRENT_PAGE_CONTENT, pageId);
   return {
-    sections: ctx.getSections(pageId),
-    getSection: (index: number) => ctx.getSection(pageId, index),
-    hasOverride: ctx.hasOverride(pageId),
+    sections,
+    getSection: (index: number) => sections[index],
+    hasOverride: release.length > 0,
   };
 }
 

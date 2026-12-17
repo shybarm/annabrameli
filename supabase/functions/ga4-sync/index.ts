@@ -335,6 +335,16 @@ serve(async (req) => {
     };
 
     await logSyncRun(supabase, "ga4_sync", summary);
+    // Only the existing authenticated scheduled job runs Autopilot. Never
+    // trigger it on staff backfills, probes or a dashboard refresh.
+    if (nonce !== null) {
+      try {
+        const geo = await import("../_shared/geo-run.ts");
+        await geo.runGeo(supabase, token, propertyId);
+      } catch {
+        console.warn("[ga4-sync] GEO report unavailable, retaining last successful snapshot");
+      }
+    }
     console.log(
       `[ga4-sync] ${dailyRecords.length} daily rows, ${landingFinal.length} landing rows, ` +
         `property timezone ${summary.propertyTimeZone}`,

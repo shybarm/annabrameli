@@ -1,6 +1,6 @@
 /**
  * useGeoRescan - mutation-only hook.
- * Performs rescans via the edge function and writes results
+ * Checks every draft section locally, without metered AI calls. Writes results
  * directly into the shared GeoLiveDataProvider state.
  * Does NOT own its own scanResults copy.
  */
@@ -8,6 +8,7 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useGeoLiveState, useGeoLiveActions } from '@/contexts/GeoLiveDataContext';
+import { inspectDraft } from '../../supabase/functions/_shared/geo-model';
 import { toast } from 'sonner';
 
 export interface GeoScanDimension {
@@ -51,15 +52,19 @@ export function useGeoRescan() {
   ): Promise<GeoScanResult | null> => {
     setScanning(true);
     try {
-      const { data, error } = await supabase.functions.invoke('geo-rescan', {
-        body: { pageId, sections, pageTitle, pagePath },
-      });
+      const check = inspectDraft(sections);
+      const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(sections)));
+      const contentHash = Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,16);
+      const scannedAt = new Date().toISOString();
+      const { error } = await supabase.from('geo_scan_results').upsert({
+        page_id:pageId, overall_score:check.overallScore, dimensions:check.dimensions,
+        blockers:[], recommendations:check.recommendations, strengths:check.strengths,
+        weaknesses:check.weaknesses, scanned_at:scannedAt, content_hash:contentHash,
+      }, { onConflict:'page_id' });
+      const result:GeoScanResult = { ...check, pageId, scannedAt, contentHash,
+        persisted:!error, dataSource:'local_draft', scannedPath:pagePath, scannedHeadline:pageTitle,
+        scannedSectionCount:sections.length };
 
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      const result = data as GeoScanResult;
-      
       // Write directly into shared provider state - no local copy
       upsertScanResult(pageId, result);
 

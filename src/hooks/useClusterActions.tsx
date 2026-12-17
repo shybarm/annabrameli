@@ -168,14 +168,14 @@ export function useClusterActions() {
     const { error } = existing
       ? await supabase
           .from('page_content_overrides' as any)
-          .update({ sections: normalizeContentSections(updatedSections), updated_at: new Date().toISOString() })
+          .update({ version_label: 'draft', sections: normalizeContentSections(updatedSections), updated_at: new Date().toISOString() })
           .eq('id', (existing as any).id)
       : await supabase
           .from('page_content_overrides' as any)
           .insert({
             page_id: pageId,
             sections: normalizeContentSections(updatedSections),
-            version_label: 'applied',
+            version_label: 'draft',
           });
 
     if (error) {

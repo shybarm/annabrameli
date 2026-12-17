@@ -1,3 +1,4 @@
+import { verifyStaffAuth } from "../_shared/security-utils.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -41,6 +42,11 @@ serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  if (!(await verifyStaffAuth(req)).isStaff) return respond({ error: "Staff only" }, 403);
+  // Old clients must not trigger metered calls after upgrading the dashboard.
+  if (Deno.env.get("GEO_ALLOW_METERED_RESCAN") !== "true") {
+    return respond({ error: "Metered scans disabled. Use the local draft checker." }, 403);
+  }
   try {
     const { pageId, sections, pageTitle, pagePath } = await req.json();
 
@@ -110,7 +116,7 @@ serve(async (req) => {
 Page: "${pageTitle || pageId}" at path "${pagePath || '/'}"
 
 Current content:
-${contentText.substring(0, 4000)}
+${contentText}
 
 Analyze this page across these 10 GEO dimensions. For each dimension, provide:
 - score (1-10)

@@ -1,3 +1,4 @@
+import { GeoAutopilot } from '@/components/admin/geo/GeoAutopilot';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { GeoDashboard } from '@/components/admin/geo/GeoDashboard';
 import { GeoOrganicOpportunities } from '@/components/admin/geo/GeoOrganicOpportunities';
@@ -8,7 +9,7 @@ import { GeoSprint6Planner } from '@/components/admin/geo/GeoSprint6Planner';
 import { GeoWorkspace } from '@/components/admin/geo/GeoWorkspace';
 import { GeoContentTransform } from '@/components/admin/geo/GeoContentTransform';
 import { GeoLiveDataProvider } from '@/contexts/GeoLiveDataContext';
-import { Brain, BarChart3, Layers, Target, Layout, CalendarDays, PenLine, Microscope, Sprout } from 'lucide-react';
+import { Telescope, Brain, BarChart3, Layers, Target, Layout, CalendarDays, PenLine, Microscope, Sprout } from 'lucide-react';
 
 export default function GeoOptimizationPage() {
   return (
@@ -26,9 +27,11 @@ export default function GeoOptimizationPage() {
             </div>
           </div>
 
-          {/* 5 unified tabs */}
-          <Tabs defaultValue="opportunities" className="w-full">
+          <Tabs dir="rtl" defaultValue="autopilot" className="w-full">
             <TabsList className="w-full flex-wrap h-auto gap-1 bg-muted/30 p-1.5 rounded-xl">
+              <TabsTrigger value="autopilot" className="text-xs rounded-lg gap-1">
+                <Telescope className="h-3 w-3" />GEO Autopilot
+              </TabsTrigger>
               <TabsTrigger value="opportunities" className="text-xs rounded-lg gap-1">
                 <Sprout className="h-3 w-3" />הזדמנויות אורגניות
               </TabsTrigger>
@@ -55,6 +58,7 @@ export default function GeoOptimizationPage() {
               </TabsTrigger>
             </TabsList>
 
+            <TabsContent value="autopilot" className="mt-4"><GeoAutopilot /></TabsContent>
             <TabsContent value="opportunities" className="mt-4"><GeoOrganicOpportunities /></TabsContent>
             <TabsContent value="dashboard" className="mt-4"><GeoDashboard /></TabsContent>
             <TabsContent value="workspace" className="mt-4"><GeoWorkspace /></TabsContent>

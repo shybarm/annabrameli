@@ -290,7 +290,8 @@ function writeRouteFile(route, html) {
     encodedRoute === "/" ? "index.html" : `${encodedRoute.replace(/^\//, "")}/index.html`;
   const fullPath = join(DIST_DIR, relativePath);
   mkdirSync(dirname(fullPath), { recursive: true });
-  writeFileSync(fullPath, html, "utf8");
+  // React streaming buffers can insert NUL padding inside Hebrew words and hrefs.
+  writeFileSync(fullPath, html.replaceAll("\0", ""), "utf8");
 }
 
 main().catch((err) => {

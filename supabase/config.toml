@@ -11,6 +11,8 @@ project_id = "ftatmcyrmeyhghgckvbj"
   # additionally requires staff role or the internal cron token. Never public.
   [functions.gsc-sync]
     verify_jwt = true
+  [functions.geo-autopilot]
+    verify_jwt = true
   [functions.ga4-sync]
     verify_jwt = true
   [functions.intake-upload-document]

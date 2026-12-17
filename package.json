@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender.mjs && node scripts/generate-sitemap.mjs && node scripts/check-content-style.mjs --dist",
+    "build": "vite build && node scripts/prerender.mjs && node scripts/generate-sitemap.mjs && node scripts/check-content-style.mjs --dist && node scripts/geo-manifest.mjs",
     "build:client-only": "vite build",
     "build:dev": "vite build --mode development",
     "prerender": "node scripts/prerender.mjs",

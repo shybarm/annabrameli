@@ -28,13 +28,13 @@ export function usePageContentPersistence() {
         .upsert({
           page_id: pageId,
           sections: JSON.parse(JSON.stringify(normalizeContentSections(sections))),
-          version_label: 'applied',
+          version_label: 'draft',
           applied_by: user?.user?.id || null,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'page_id' });
 
       if (error) throw error;
-      toast.success(`השינויים נשמרו לצמיתות עבור ${getPageLabel(pageId)}`);
+      toast.success(`נשמרה טיוטה לאישור אנה עבור ${getPageLabel(pageId)}`);
       return true;
     } catch (err: any) {
       console.error('Failed to save page content:', err);

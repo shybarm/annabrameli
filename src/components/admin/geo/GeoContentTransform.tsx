@@ -407,7 +407,7 @@ function TransformDetail({
                   : 'bg-muted text-muted-foreground hover:bg-muted/80'
               }`}
             >
-              מאושרת (applied)
+              גרסה בעורך
             </button>
             {hasDraft && (
               <button
@@ -439,7 +439,7 @@ function TransformDetail({
             disabled={isScanning}
           >
             {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {isScanning ? 'סורק...' : 'בחינה מחדש (AI)'}
+            {isScanning ? 'סורק...' : 'בדיקה מקומית'}
           </Button>
           <Button
             onClick={onSavePermanent}
@@ -448,13 +448,13 @@ function TransformDetail({
             size="sm"
           >
             {(savePhase === 'saving' || savePhase === 'rescanning') ? <Loader2 className="h-4 w-4 animate-spin" /> : savePhase === 'done' ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            {saveButtonLabel || 'שמור קבוע ל-DB'}
+            {saveButtonLabel || 'שמירת טיוטה לאישור אנה'}
           </Button>
         </div>
 
         <Tabs defaultValue="editor" className="mt-4" dir="rtl">
           <TabsList className="grid w-full grid-cols-6">
-            <TabsTrigger value="editor" className="text-xs">עריכה חיה</TabsTrigger>
+            <TabsTrigger value="editor" className="text-xs">עריכת טיוטה</TabsTrigger>
             <TabsTrigger value="scan" className="text-xs gap-1">
               סריקת GEO
               {scanResult && <span className="text-[9px] bg-primary/20 px-1 rounded">{scanResult.overallScore}</span>}
@@ -479,7 +479,7 @@ function TransformDetail({
             ) : (
               <div className="text-center py-12 space-y-3">
                 <RefreshCw className="h-8 w-8 text-muted-foreground mx-auto" />
-                <p className="text-sm text-muted-foreground">לחץ "בחינה מחדש (AI)" כדי לסרוק את הדף</p>
+                <p className="text-sm text-muted-foreground">לחץ "בדיקה מקומית" כדי לסרוק את הדף</p>
                 <p className="text-xs text-muted-foreground">הסריקה מנתחת את התוכן הנוכחי של הדף ומחשבת ציון GEO חדש</p>
               </div>
             )}
@@ -580,27 +580,11 @@ export function GeoContentTransform() {
       appliedBy: null,
     });
 
-    // Phase 2: Auto-rescan the exact saved content
-    setSavePhase('rescanning');
-    const brief = WORKSPACE_BRIEFS.find(b => b.id === selected.pageId);
-    const result = await rescanPage(
-      selected.pageId,
-      sections,
-      brief?.suggestedTitle,
-      brief?.pagePath,
-    );
-
-    // Phase 3: Reconcile recommendations against current saved content
-    const reconciledRecs = initializeRecommendations(selected.pageId, content.sections);
-    setAllRecommendations(prev => ({ ...prev, [selected.pageId]: reconciledRecs }));
-
-    if (result) {
-      setSavePhase('done');
-    } else {
-      setSavePhase('error');
-    }
+    setPagesWithDraft(prev => new Set([...prev, selected.pageId]));
+    setDraftContents(prev => ({ ...prev, [selected.pageId]: sections }));
+    setSavePhase('done');
     setTimeout(() => setSavePhase('idle'), 4000);
-  }, [selected, liveContents, savePage, rescanPage, upsertContentOverride]);
+  }, [selected, liveContents, savePage, upsertContentOverride]);
 
   const handleReAudit = useCallback(async () => {
     if (!selected) return;
@@ -712,9 +696,9 @@ export function GeoContentTransform() {
   // Derive save button label from phase
   const saveButtonLabel = savePhase === 'saving' ? 'שומר...'
     : savePhase === 'rescanning' ? 'סורק GEO...'
-    : savePhase === 'done' ? '✓ נשמר ונסרק'
+    : savePhase === 'done' ? '✓ נשמרה טיוטה'
     : savePhase === 'error' ? '✗ שגיאה'
-    : 'שמור קבוע ל-DB';
+    : 'שמירת טיוטה לאישור אנה';
 
   const isSaveDisabled = savePhase === 'saving' || savePhase === 'rescanning' || isSavingPermanent;
 
@@ -724,10 +708,10 @@ export function GeoContentTransform() {
       <div className="p-4 rounded-xl bg-gradient-to-l from-purple-500/10 to-transparent border border-purple-500/20">
         <h2 className="text-base font-bold text-foreground mb-1 flex items-center gap-2">
           <Microscope className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-          Content Transformation - עריכה חיה
+          Content Transformation - עריכת טיוטה
         </h2>
         <p className="text-xs text-muted-foreground">
-          עריכה ישירה, סריקת GEO בזמן אמת עם AI, ושמירה קבועה. כל שינוי ניתן לעריכה לפני החלה.
+          בדיקת מבנה מקומית לכל סעיפי הטיוטה. שמירה אינה מפרסמת תוכן ואינה מפעילה שירותי AI.
         </p>
       </div>
 
@@ -861,7 +845,7 @@ export function GeoContentTransform() {
       <div className="flex justify-center pt-4">
         <Button variant="outline" className="gap-2" onClick={handleGeneralAudit} disabled={isScanning}>
           {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          {isScanning ? 'סורק את כל הדפים...' : 'סריקת GEO כללית (AI) - כל הדפים'}
+          {isScanning ? 'סורק את כל הדפים...' : 'בדיקה מקומית של כל הטיוטות'}
         </Button>
       </div>
     </div>

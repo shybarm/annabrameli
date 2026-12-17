@@ -182,7 +182,7 @@ function RecommendationCard({
                   <ShieldCheck className="h-3 w-3 mr-1" /> אשר
                 </Button>
                 <Button size="sm" variant="default" className="h-7 text-[11px] px-2" onClick={() => onApply(rec.id)}>
-                  <Send className="h-3 w-3 mr-1" /> החל על הדף
+                  <Send className="h-3 w-3 mr-1" /> החל בטיוטה
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-[11px] px-2 text-destructive hover:text-destructive" onClick={() => onStatusChange(rec.id, 'rejected')}>
                   <X className="h-3 w-3 mr-1" /> דחה
@@ -535,7 +535,7 @@ export function GeoLiveEditor({
       {viewMode === 'recommendation' && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            כל שינוי ניתן לעריכה, אישור, והחלה ישירה על הדף. לחצו "החל על הדף" כדי לעדכן את התוכן בפועל.
+            השינויים כאן נשמרים כטיוטה בלבד. פרסום רפואי מחייב אישור של אנה והפצה דרך Git.
           </p>
           {recommendations.map(rec => {
             const liveValue =
