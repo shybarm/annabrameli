@@ -1,6 +1,12 @@
+import { dailyLocalCheck } from "./dailyLocalCheck";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { requestBing, validateBing, sameFeed } from "@/lib/geo/bing-extension";
+import {
+  requestBing,
+  validateBing,
+  validateGoogle,
+  sameFeed,
+} from "@/lib/geo/bing-extension";
 import {
   engines,
   prompts,
@@ -35,14 +41,13 @@ const labels = {
 const modes: Record<string, string> = {
   "gsc-api": "Search Console API",
   "windsor-gsc": "ייבוא Search Console",
+  "google-extension": "סנכרון מדפדפן · Search Console",
   "bing-extension": "סנכרון מדפדפן",
   "bing-tables": "ייבוא Bing Webmaster Tools",
 };
-async function updateBing() {
-  const res = await requestBing("daily");
-  if (res === null)
-    return "תוסף Bing מחובר. עדיין לא התקבלו שני הדוחות. בדקו כניסה ל־Bing ולחצו על סמל התוסף.";
-  const feeds = validateBing(res);
+async function saveReports(
+  feeds: Record<string, ReturnType<typeof validateBing>["bing"]>,
+) {
   const rows = [];
   for (const [source, value] of Object.entries(feeds)) {
     const key = "geo_autopilot:feed:" + source;
@@ -53,8 +58,9 @@ async function updateBing() {
       .maybeSingle();
     if (error) throw error;
     const old = data?.value as
-      | { days?: Record<string, unknown>; last?: string }
+      | { days?: Record<string, unknown>; last?: string; source?: string }
       | undefined;
+    if (source === "google" && old?.source === "gsc-api") throw Error("api");
     if (sameFeed(old, value)) continue;
     if (old?.last && old.last > value.last) throw Error();
     const newest = (s: Record<string, unknown>) =>
@@ -82,6 +88,28 @@ async function updateBing() {
       .maybeSingle();
     if (error || !sameFeed(data?.value, feed)) throw Error("storage");
   }
+}
+async function updateGoogle(input: unknown) {
+  if (!input)
+    return "Google AI · ממתינים לטבלה היומית מ־Search Console. בדקו חיבור לחשבון הסטודיו.";
+  const { google, id } = validateGoogle(input);
+  await saveReports({ google });
+  // The worker closes its own inactive tab on acknowledgement. Allow the daily local sample to finish first.
+  if (location.hash === "#google-sync") await dailyLocalCheck().catch(() => {});
+  const confirmed = await requestBing({ kind: "google-saved", id }).catch(
+    () => false,
+  );
+  return (
+    "Google AI · הדוח אומת בשרת עד " +
+    day(Object.keys(google.days).sort().pop()!) +
+    (confirmed ? "" : " · ממתינים לאישור התוסף")
+  );
+}
+async function updateBing(res: unknown) {
+  if (!res)
+    return "תוסף Bing מחובר. עדיין לא התקבלו שני הדוחות. בדקו כניסה ל־Bing ולחצו על סמל התוסף.";
+  const feeds = validateBing(res);
+  await saveReports(feeds);
   const confirmed = await requestBing("saved").catch(() => false);
   const until = (v: typeof feeds.bing) =>
     day(Object.keys(v.days).sort().pop()!);
@@ -102,6 +130,7 @@ export function GeoFeed({
   admin: boolean;
 }) {
   const [status, setStatus] = useState("");
+  const [googleStatus, setGoogleStatus] = useState("");
   const [checking, setChecking] = useState(false);
   const running = useRef(false);
   const sync = useCallback(async () => {
@@ -109,9 +138,24 @@ export function GeoFeed({
     running.current = true;
     setChecking(true);
     try {
-      setStatus(await updateBing());
+      const payload = (await requestBing("daily")) as {
+        version?: number;
+        googleFeed?: unknown;
+        batch?: unknown;
+      } | null;
+      if (payload?.version === 2) {
+        // Independent writes. A bad feed cannot suppress the other browser report.
+        const result = await updateGoogle(payload.googleFeed).catch((e) =>
+          e?.message === "api"
+            ? "Google AI · סנכרון השרת מקבל עדיפות."
+            : "Google AI · הדוח לא אומת. הדוח הקודם נשמר.",
+        );
+        setGoogleStatus(result);
+      } else setGoogleStatus("סנכרון Google AI זמין מגרסה 1.1 של התוסף.");
+      setStatus(await updateBing(payload?.batch ? payload : null));
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
+      if (code === "runtime" || code === "receiver") setGoogleStatus("");
       setStatus(
         code === "runtime"
           ? "חיבור לתוספי Chrome אינו זמין בעמוד זה. פתחו את הלוח בפרופיל שבו הותקן התוסף ורעננו."
@@ -187,6 +231,11 @@ export function GeoFeed({
           <p role="status" className="text-muted-foreground">
             {checking ? "בודק את החיבור לתוסף" : status}
           </p>
+          {!checking && googleStatus && (
+            <p className="text-muted-foreground" role="status">
+              {googleStatus}
+            </p>
+          )}
           <Button
             type="button"
             size="sm"
@@ -194,7 +243,7 @@ export function GeoFeed({
             disabled={checking}
             onClick={() => void sync()}
           >
-            בדיקת חיבור וקליטת דוחות Bing
+            בדיקת חיבור וקליטת דוחות Bing ו־Google AI
           </Button>
         </div>
       )}

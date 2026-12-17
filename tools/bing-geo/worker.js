@@ -1,3 +1,9 @@
+import {
+  googleSync,
+  googleMessage,
+  googleSaved,
+  badgeStatus,
+} from "./google-worker.js";
 const site = "https://ihaveallergy.com/admin/geo";
 const reports = { bing: "searchperf", microsoft: "aiperformance" };
 const url = (k) =>
@@ -43,22 +49,27 @@ async function sync(force = false) {
 }
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.alarms.create("daily", { periodInMinutes: 60 });
-  await sync();
+  await Promise.all([sync(), googleSync()]);
 });
 chrome.runtime.onStartup.addListener(async () => {
   await chrome.alarms.create("daily", { periodInMinutes: 60 });
-  await sync();
+  await Promise.all([sync(), googleSync()]);
 });
-chrome.action.onClicked.addListener(() => sync(true));
+chrome.action.onClicked.addListener(() =>
+  Promise.all([sync(true), googleSync(true)]),
+);
 chrome.alarms.onAlarm.addListener(async (a) => {
-  if (a.name === "daily") await sync();
-  if (a.name === "check") {
-    const { last, ack } = await store.get(["last", "ack"]);
-    if (!ack || ack !== last) await badge("!");
-  }
+  if (a.name === "daily") await Promise.all([sync(), googleSync()]);
+  if (a.name === "check" || a.name === "google-check") await badgeStatus(true);
 });
 let lock = Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (["google", "check-google"].includes(message?.kind)) {
+    googleMessage(message, sender)
+      .then(respond)
+      .catch(() => respond(false));
+    return true;
+  }
   lock = lock
     .then(async () => {
       const { batch, owned, working } = await store.get([
@@ -102,18 +113,28 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
-  if (sender.frameId !== 0 || ![site, site + tag].includes(sender.url)) return;
+  if (
+    sender.frameId !== 0 ||
+    ![site, site + tag, site + "#google-sync"].includes(sender.url)
+  )
+    return;
+  if (message?.kind === "google-saved") {
+    googleSaved(message.id, sender)
+      .then(reply)
+      .catch(() => reply(false));
+    return true;
+  }
   store
-    .get(["admin", "last", "batch"])
-    .then(async ({ admin, last, batch }) => {
-      if (!last || !batch?.bing || !batch?.microsoft) return reply(null);
+    .get(["admin", "last", "batch", "googleFeed"])
+    .then(async ({ admin, last, batch, googleFeed }) => {
+      const ready = !!(last && batch?.bing && batch?.microsoft);
       if (message === "daily") {
-        reply({ last, batch });
+        reply({ version: 2, googleFeed, ...(ready ? { last, batch } : {}) });
         return;
       }
-      if (message === "saved") {
+      if (ready && message === "saved") {
         await store.set({ ack: last });
-        await badge("✓");
+        await badgeStatus();
         reply(true);
         if (admin === sender.tab.id && sender.url === site + tag) {
           const tab = await chrome.tabs.get(admin).catch(() => null);

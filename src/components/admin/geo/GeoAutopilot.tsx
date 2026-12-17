@@ -1,3 +1,4 @@
+import { LocalMentions } from "./LocalMentions";
 import { GeoDiscovery } from "./GeoDiscovery";
 import type { Discovery } from "@/lib/geo/discovery";
 import { AnswerAnalyzer, GeoFeed, type Sources } from "./GeoFeed";
@@ -807,6 +808,7 @@ export function GeoAutopilot() {
         </aside>
       </div>
       <GeoDiscovery source={data?.discovery} />
+      {!edge && !!persist && !!data && <LocalMentions />}
       <section className="border-t pt-4 space-y-3">
         <div className="flex flex-wrap gap-3 justify-between">
           <h3 className="font-bold text-lg">מדגם תשובות ומתחרים</h3>

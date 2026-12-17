@@ -108,3 +108,37 @@ Deno.test(
     );
   },
 );
+
+import { validateGoogle } from "../../src/lib/geo/bing-extension.ts";
+Deno.test(
+  "Google browser feed accepts only 90 continuous daily totals and strips metadata",
+  () => {
+    const days = Object.fromEntries(
+      dates.map((d) => [d, { ...counts, question: "not saved" }]),
+    );
+    const sample = {
+      last: "2026-12-17",
+      days,
+      id: "aaaabbbb-0000-4444-8999-666666666666",
+    };
+    const check = (v: unknown) => validateGoogle(v, new Date("2026-12-17"));
+    const { google } = check(sample);
+    assert.equal(google.source, "google-extension");
+    assert.deepEqual(google.days[day], counts);
+    assert.throws(() => check({ ...sample, last: "2026-12-19" }));
+    assert.throws(() => check({ ...sample, last: "2026-11-31" }));
+    assert.throws(() => check({ ...sample, id: undefined }));
+    for (const bad of [
+      { citations: 3 },
+      { clicks: -1, impressions: 2 },
+      { clicks: 1, impressions: null },
+    ]) {
+      assert.throws(() => check({ ...sample, days: { ...days, [day]: bad } }));
+    }
+    delete days[dates[8]];
+    assert.throws(() => check(sample));
+    assert.throws(() =>
+      check({ ...sample, days: { ...days, "2026-12-16": counts } }),
+    );
+  },
+);

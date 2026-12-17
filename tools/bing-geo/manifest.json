@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Anna GEO | Bing daily reports",
-  "version": "1.0.0",
+  "name": "Anna GEO | Bing + Google AI daily reports",
+  "version": "1.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtCJ2ur2vWYjrT4PU4ql79n2YxVDrcJSLIddD8csgLnfhDhzYIAzXW4j55kT+fa/hGMzV7xmAn2dnbASHR8s9YC63p5++gEWseY26iK0w/8/NPzv1RZNdtU7EmFyjKQ47e9HbqxAivlLXygBIfHCJdzdc3TiUrIbGz9bMUZFMwOoQAbmQLTSJtN6nNTUMTfxBaHQkfg/C+rBPxP0itbQmf5K1vVLwT0i+0Wi+rHiMsgT6k0sucgidap451QaUEjFEGSgqu2iGaztkuTAVBQVwJkzwvON76MFy5+fa/2NBy2cDRlOj9cVwvJo1S5t5T8EvU2eAThlK2tX2j5F5R8+SAwIDAQAB",
-  "description": "Daily Bing Webmaster totals for ihaveallergy.com only. No cookies, search queries or patient data.",
+  "description": "Daily Bing and Google Search Console AI totals for ihaveallergy.com only. No cookies, queries or patient data.",
   "permissions": [
     "storage",
     "alarms"
@@ -13,7 +13,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "סנכרון Bing לאתר של אנה"
+    "default_title": "סנכרון Bing ו־Google AI לאתר של אנה"
   },
   "content_scripts": [
     {
@@ -23,6 +23,14 @@
       ],
       "js": [
         "read.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://search.google.com/u/*/search-console/performance/search-analytics/ai?resource_id=sc-domain%3Aihaveallergy.com&breakdown=date*"
+      ],
+      "js": [
+        "google.js"
       ]
     }
   ],
