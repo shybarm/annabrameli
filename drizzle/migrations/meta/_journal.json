@@ -36,6 +36,13 @@
       "when": 1797502924276,
       "tag": "0004_tel_aviv_intake",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797503370495,
+      "tag": "0005_apply_pending_tel_aviv_intake",
+      "breakpoints": true
     }
   ]
 }
