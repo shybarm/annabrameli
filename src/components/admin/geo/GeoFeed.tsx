@@ -94,11 +94,15 @@ async function updateGoogle(input: unknown) {
     return "Google AI · ממתינים לטבלה היומית מ־Search Console. בדקו חיבור לחשבון הסטודיו.";
   const { google, id } = validateGoogle(input);
   await saveReports({ google });
-  // The worker closes its own inactive tab on acknowledgement. Allow the daily local sample to finish first.
-  if (location.hash === "#google-sync") await dailyLocalCheck().catch(() => {});
   const confirmed = await requestBing({ kind: "google-saved", id }).catch(
     () => false,
   );
+  if (confirmed && location.hash === "#google-sync") {
+    void dailyLocalCheck()
+      .catch(() => {})
+      .then(() => requestBing({ kind: "google-done", id }))
+      .catch(() => {});
+  }
   return (
     "Google AI · הדוח אומת בשרת עד " +
     day(Object.keys(google.days).sort().pop()!) +

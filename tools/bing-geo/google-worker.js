@@ -55,14 +55,17 @@ export async function googleMessage(msg, sender) {
   await store.set({ googleAdmin: tab.id });
   return true;
 }
-export async function googleSaved(id, sender) {
+export async function googleSaved(id, sender, done) {
   const { googleFeed, googleAdmin } = await store.get([
     "googleFeed",
     "googleAdmin",
   ]);
   if (!id || googleFeed?.id !== id) return false;
-  await store.set({ googleAck: googleFeed.last });
-  await badgeStatus();
+  if (!done) {
+    await store.set({ googleAck: googleFeed.last });
+    await badgeStatus();
+    return true;
+  }
   if (sender.tab?.id === googleAdmin && sender.url === admin) {
     const tab = await chrome.tabs.get(googleAdmin).catch(() => null);
     if (tab && !tab.active)

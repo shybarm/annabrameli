@@ -72,7 +72,10 @@ export function validateBing(raw: unknown, now = new Date()) {
   return { bing: parse("bing"), microsoft: parse("microsoft") };
 }
 export async function requestBing(
-  kind: "daily" | "saved" | { kind: "google-saved"; id: string },
+  kind:
+    | "daily"
+    | "saved"
+    | { kind: "google-saved" | "google-done"; id: string },
 ) {
   const runtime = (
     window as unknown as {

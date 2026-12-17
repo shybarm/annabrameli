@@ -43,6 +43,7 @@ export async function collectLocal(
   api: LocalAPI | undefined,
   day: string,
   prior: LocalSample[],
+  record?: (sample: LocalSample) => Promise<void>,
 ) {
   const missing = questions
     .map((_, q) => q)
@@ -53,19 +54,23 @@ export async function collectLocal(
   // Downloading the model needs explicit user action. Never fall back to cloud APIs.
   if (!api || state !== "available")
     return { status: state || "unavailable", added };
-  const deadline = AbortSignal.timeout(65000);
   for (const q of missing) {
-    if (deadline.aborted) break;
+    const deadline = AbortSignal.timeout(90000);
+    let named: boolean | null = null;
     let session: Session | undefined;
     try {
       session = await api.create({ ...options, signal: deadline });
       const answer = await session.prompt(questions[q], { signal: deadline });
-      const named = detectName(answer);
-      if (named !== null) added.push({ day, q, named });
+      named = detectName(answer);
     } catch {
       /* A refused or failed response is not a negative observation. */
     } finally {
       session?.destroy();
+    }
+    if (named !== null) {
+      const sample = { day, q, named };
+      await record?.(sample);
+      added.push(sample);
     }
   }
   return {

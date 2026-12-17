@@ -36,43 +36,44 @@ async function run() {
     .eq("key", key)
     .maybeSingle();
   if (error) throw error;
-  const rows = samples(data?.value ?? [], day);
+  let rows = samples(data?.value ?? [], day);
+  let stamp = data?.updated_at;
   const api = (window as unknown as { LanguageModel?: LocalAPI }).LanguageModel;
-  const { status, added } = await collectLocal(api, day, rows);
-  if (added.length) {
+  const { status } = await collectLocal(api, day, rows, async (sample) => {
     const row = {
       key,
-      value: rows.concat(added),
+      value: rows.concat(sample),
       updated_at: new Date().toISOString(),
     };
-    const write = data
-      ? table().update(row).eq("key", key).eq("updated_at", data.updated_at)
+    const write = stamp
+      ? table().update(row).eq("key", key).eq("updated_at", stamp)
       : table().insert(row);
-    const saved = await write.select("value").single();
+    const saved = await write.select("value,updated_at").single();
     if (saved.error) throw saved.error;
-    const verified = samples(saved.data?.value, day);
+    rows = samples(saved.data?.value, day);
+    stamp = saved.data.updated_at;
     if (
-      !added.every((a) =>
-        verified.some(
-          (v) => a.day === v.day && v.q === a.q && v.named === a.named,
-        ),
+      !rows.some(
+        (v) =>
+          sample.day === v.day && v.q === sample.q && v.named === sample.named,
       )
     )
       throw Error("Save");
-    return { status, rows: verified };
-  }
+    window.dispatchEvent(
+      new CustomEvent("geo-local-progress", { detail: rows }),
+    );
+  });
   return { status, rows };
 }
 export type Report = Awaited<ReturnType<typeof run>>;
 let pending: Promise<Report> | undefined;
 export function dailyLocalCheck() {
   if (!pending) {
-    const task = navigator.locks ? navigator.locks.request(key, run) : run();
-    pending = Promise.resolve(task)
-      .then(async (r) => await r)
-      .finally(() => {
-        pending = undefined;
-      });
+    const task = async () =>
+      navigator.locks ? await navigator.locks.request(key, run) : await run();
+    pending = task().finally(() => {
+      pending = undefined;
+    });
   }
   return pending;
 }

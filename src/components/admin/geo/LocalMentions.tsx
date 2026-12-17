@@ -18,9 +18,13 @@ export function LocalMentions() {
         .catch(() => {
           if (!cancelled) setReport({ status: "error", rows: [] });
         });
+    const progress = (e: Event) =>
+      setReport({ status: "running", rows: (e as CustomEvent).detail });
+    window.addEventListener("geo-local-progress", progress);
     refresh();
     const timer = setInterval(refresh, 3600000);
     return () => {
+      window.removeEventListener("geo-local-progress", progress);
       cancelled = true;
       clearInterval(timer);
     };
@@ -39,19 +43,23 @@ export function LocalMentions() {
         Gemini באינטרנט. נשמרים רק תאריך, מספר שאלה וזיהוי שם מלא.
       </p>
       <p role="status">
-        {!status
-          ? "בודק זמינות במכשיר"
-          : status === "complete"
-            ? "המדגם היומי נשמר ואומת"
-            : status === "partial"
-              ? "חלק מהתשובות חסרות או לא ניתנות לניתוח. הן הוצאו מהחישוב."
-              : status === "error"
-                ? "לא ניתן לאמת את המדגם כעת."
-                : status === "downloadable"
-                  ? "המודל דורש הורדה במכשיר. לא התחלנו הורדה."
-                  : status === "downloading"
-                    ? "Chrome מכין את המודל. ננסה שוב בהמשך."
-                    : "המודל המקומי אינו זמין בדפדפן הזה."}
+        {status === "running"
+          ? "הבדיקה המקומית מתבצעת. כל תשובה תקינה נשמרת בנפרד."
+          : downloading
+            ? "Chrome מכין את המודל ומפעיל את הבדיקה."
+            : !status
+              ? "בודק זמינות ומריץ שאלות חסרות במכשיר"
+              : status === "complete"
+                ? "המדגם היומי נשמר ואומת"
+                : status === "partial"
+                  ? "חלק מהתשובות חסרות או לא ניתנות לניתוח. הן הוצאו מהחישוב."
+                  : status === "error"
+                    ? "לא ניתן לאמת את המדגם כעת."
+                    : status === "downloadable"
+                      ? "המודל דורש הורדה במכשיר. לא התחלנו הורדה."
+                      : status === "downloading"
+                        ? "Chrome מכין את המודל. ננסה שוב בהמשך."
+                        : "המודל המקומי אינו זמין בדפדפן הזה."}
       </p>
       {(status === "downloadable" || downloading) && (
         <button

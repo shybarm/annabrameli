@@ -118,8 +118,8 @@ chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
     ![site, site + tag, site + "#google-sync"].includes(sender.url)
   )
     return;
-  if (message?.kind === "google-saved") {
-    googleSaved(message.id, sender)
+  if (message?.kind === "google-saved" || message?.kind === "google-done") {
+    googleSaved(message.id, sender, message.kind === "google-done")
       .then(reply)
       .catch(() => reply(false));
     return true;

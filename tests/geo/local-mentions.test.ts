@@ -78,3 +78,32 @@ Deno.test(
     });
   },
 );
+Deno.test(
+  "Persist each valid observation before starting the next independent timeout",
+  async () => {
+    const ids: number[] = [];
+    const signals = new Set<AbortSignal>();
+    await collectLocal(
+      {
+        availability: async () => "available",
+        create: async ({ signal }) => {
+          signals.add(signal);
+          return {
+            destroy() {},
+            prompt: async (q) => {
+              assert.equal(questions.indexOf(q), ids.length);
+              return "A test answer long enough to count for this isolated question.";
+            },
+          };
+        },
+      },
+      day,
+      [],
+      async (row) => {
+        ids.push(row.q);
+      },
+    );
+    assert.deepEqual(ids, [0, 1, 2, 3, 4]);
+    assert.equal(signals.size, 5);
+  },
+);
