@@ -1,3 +1,4 @@
+import { shouldCollect } from "./cadence.js";
 import {
   googleSync,
   googleMessage,
@@ -23,15 +24,8 @@ async function closeOurReport(id, expected) {
   if (tab && !tab.active) await chrome.tabs.remove(id).catch(() => {});
 }
 async function sync(force = false) {
-  const { last, working } = await store.get(["last", "working"]);
-  if (
-    Date.now() - working < 90000 ||
-    (!force &&
-      (last === new Date().toISOString().slice(0, 10) ||
-        new Date(working || 0).toISOString().slice(0, 10) ===
-          new Date().toISOString().slice(0, 10)))
-  )
-    return;
+  const { ack, working } = await store.get(["ack", "working"]);
+  if (!shouldCollect(working, ack, force)) return;
   await store.set({
     working: Date.now(),
     batch: {},

@@ -1,3 +1,4 @@
+import { shouldCollect } from "./cadence.js";
 // Account position is local to the signed-in Chrome profile. Never request other properties.
 const report =
   "https://search.google.com/u/4/search-console/performance/search-analytics/ai?resource_id=sc-domain%3Aihaveallergy.com&breakdown=date";
@@ -10,12 +11,7 @@ export async function googleSync(force = false) {
     "googleAttempt",
     "googleAck",
   ]);
-  const elapsed = Date.now() - googleAttempt;
-  if (
-    elapsed < 90000 ||
-    (!force && (googleAck === today() || elapsed < 4 * 3600000))
-  )
-    return;
+  if (!shouldCollect(googleAttempt, googleAck, force)) return;
   await store.set({
     googleAttempt: Date.now(),
     googleTab: null,
