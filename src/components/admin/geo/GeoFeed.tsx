@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { dailyLocalCheck } from "./dailyLocalCheck";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  extensionId,
   requestBing,
   validateBing,
   validateGoogle,
@@ -123,16 +125,44 @@ async function updateBing(res: unknown) {
     " · ציטוטים עד " +
     until(feeds.microsoft) +
     (confirmed ? "" : " · התוסף לא אישר קבלה") +
-    " · חישוב יומי ב־04:58 UTC."
+    " · סיכום חדש נבדק מדי חמש דקות."
   );
 }
+// Read only the aggregate after the scheduled delivery check. Never run
+// provider requests or a new AI sample as a side effect of this refresh.
 export function GeoFeed({
-  sources,
+  sources: snapshot,
   admin,
 }: {
   sources?: Sources;
   admin: boolean;
 }) {
+  const summary = useQuery({
+    queryKey: ["geo-source-summary", snapshot?.at],
+    enabled: !!snapshot && admin,
+    initialData: snapshot,
+    initialDataUpdatedAt: snapshot ? Date.parse(snapshot.at) : undefined,
+    staleTime: 30000,
+    retry: false,
+    refetchInterval: () => {
+      const interval = 5 * 60000;
+      return interval - ((Date.now() - 30000) % interval);
+    },
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clinic_settings")
+        .select("value")
+        .eq("key", "geo_autopilot:sources")
+        .maybeSingle();
+      if (error || !data) throw Error("report");
+      const next = data.value as unknown as Sources;
+      if (!next?.reports || !Number.isFinite(Date.parse(next.at)))
+        throw Error("report");
+      return next;
+    },
+  });
+  const sources = summary.data ?? snapshot;
+  const [legacy, setLegacy] = useState(false);
   const [status, setStatus] = useState("");
   const [googleStatus, setGoogleStatus] = useState("");
   const [checking, setChecking] = useState(false);
@@ -147,6 +177,7 @@ export function GeoFeed({
         googleFeed?: unknown;
         batch?: unknown;
       } | null;
+      setLegacy(!!payload?.batch && payload.version !== 2);
       if (payload?.version === 2) {
         // Independent writes. A bad feed cannot suppress the other browser report.
         const result = await updateGoogle(payload.googleFeed).catch((e) =>
@@ -155,11 +186,22 @@ export function GeoFeed({
             : "Google AI · הדוח לא אומת. הדוח הקודם נשמר.",
         );
         setGoogleStatus(result);
-      } else setGoogleStatus("סנכרון Google AI זמין מגרסה 1.1 של התוסף.");
+      } else {
+        setGoogleStatus(
+          payload?.batch
+            ? "בפרופיל הזה התוסף ענה עבור Bing בלבד. טרם התקבל דוח Google AI מהתוסף בחיבור הנוכחי."
+            : "טרם התקבלה תשובה עם נתוני Google AI מהתוסף.",
+        );
+      }
       setStatus(await updateBing(payload?.batch ? payload : null));
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
-      if (code === "runtime" || code === "receiver") setGoogleStatus("");
+      if (code === "runtime" || code === "receiver") {
+        setLegacy(false);
+        setGoogleStatus(
+          "לא ניתן לבדוק את החיבור האוטומטי ל־Google AI בפרופיל הזה.",
+        );
+      }
       setStatus(
         code === "runtime"
           ? "חיבור לתוספי Chrome אינו זמין בעמוד זה. פתחו את הלוח בפרופיל שבו הותקן התוסף ורעננו."
@@ -194,6 +236,11 @@ export function GeoFeed({
         28 ימים רצופים לכל מקור. חישוב אחרון{" "}
         {sources ? new Date(sources.at).toLocaleString("he-IL") : "טרם בוצע"}
       </p>
+      {summary.isError && (
+        <p role="status" className="text-amber-800">
+          עדכון הסיכום נכשל. מוצג החישוב האחרון שנשמר.
+        </p>
+      )}
       {Object.entries(labels).map(([key, label]) => {
         const r = sources?.reports[key];
         return (
@@ -240,12 +287,33 @@ export function GeoFeed({
               {googleStatus}
             </p>
           )}
+          {!checking && legacy && (
+            <details className="text-sm">
+              <summary className="cursor-pointer">
+                בדיקת גרסת התוסף ב־Chrome
+              </summary>
+              <p>
+                באותו פרופיל פתחו את ניהול התוספים ובדקו שהכרטיס Anna GEO כולל
+                את Google AI. לחצו על החץ המעגלי בכרטיס ואז בדקו שוב את החיבור
+                כאן.
+              </p>
+              <p>
+                מזהה התוסף{" "}
+                <bdi dir="ltr" className="break-all">
+                  {extensionId}
+                </bdi>
+              </p>
+            </details>
+          )}
           <Button
             type="button"
             size="sm"
             variant="outline"
             disabled={checking}
-            onClick={() => void sync()}
+            onClick={() => {
+              void sync();
+              if (snapshot) void summary.refetch();
+            }}
           >
             בדיקת חיבור וקליטת דוחות Bing ו־Google AI
           </Button>
