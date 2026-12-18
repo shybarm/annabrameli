@@ -25,6 +25,10 @@ const jobs = names.map((name, index) => {
           : "4,8,12,16,20 6 * * *";
   return `('geo-daily-${name}', '${timing}', $sql$${sql}$sql$)`;
 });
+// Browser deliveries can arrive after the early rollup. Reuse the same SQL
+// after Pacific midnight and later in the working day, with no provider calls.
+const refresh = readFileSync(new URL('./06-sources.sql', import.meta.url), 'utf8').trim();
+jobs.push(`('geo-daily-sources-refresh', '1 8,16 * * *', $sql$${refresh}$sql$)`);
 console.log(`with plan(name, timing, cmd) as (values ${jobs.join(",\n")})
 select name,timing,cron.schedule(name,timing,cmd) as jobid from plan
 where not exists(select from cron.job where jobname=plan.name)
