@@ -9,6 +9,7 @@ const names = [
   "sources",
   "discovery",
   "discovery-results",
+  "discovery-retry",
 ];
 const jobs = names.map((name, index) => {
   const source = new URL(`./0${index + 1}-${name}.sql`, import.meta.url);
@@ -19,7 +20,9 @@ const jobs = names.map((name, index) => {
       ? `${48 + 2 * index} 4 * * *`
       : index === 6
         ? "4,8,12,16,20 5 * * *"
-        : "6,10,14,18,22 5 * * *";
+        : index === 7
+          ? "6,10,14,18,22 5,6 * * *"
+          : "4,8,12,16,20 6 * * *";
   return `('geo-daily-${name}', '${timing}', $sql$${sql}$sql$)`;
 });
 console.log(`with plan(name, timing, cmd) as (values ${jobs.join(",\n")})
