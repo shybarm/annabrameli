@@ -1,3 +1,4 @@
+import {GeoPublication} from '@/components/admin/geo/GeoPublication';
 import { GeoAutopilot } from '@/components/admin/geo/GeoAutopilot';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { GeoDashboard } from '@/components/admin/geo/GeoDashboard';
@@ -27,6 +28,7 @@ export default function GeoOptimizationPage() {
             </div>
           </div>
 
+          <GeoPublication>
           <Tabs dir="rtl" defaultValue="autopilot" className="w-full">
             <TabsList className="w-full flex-wrap h-auto gap-1 bg-muted/30 p-1.5 rounded-xl">
               <TabsTrigger value="autopilot" className="text-xs rounded-lg gap-1">
@@ -68,6 +70,7 @@ export default function GeoOptimizationPage() {
             <TabsContent value="transform" className="mt-4"><GeoContentTransform /></TabsContent>
             <TabsContent value="execution" className="mt-4"><GeoSprint6Planner /></TabsContent>
           </Tabs>
+          </GeoPublication>
         </div>
       </GeoLiveDataProvider>
     </>

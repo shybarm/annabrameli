@@ -1,21 +1,18 @@
+import { invoke, useGeoSnapshot } from "./useGeoSnapshot";
+import { GeoDraftLabel } from "./GeoDraftLabel";
 import { LocalMentions } from "./LocalMentions";
 import { GeoDiscovery } from "./GeoDiscovery";
-import type { Discovery } from "@/lib/geo/discovery";
-import { AnswerAnalyzer, GeoFeed, type Sources } from "./GeoFeed";
+import { AnswerAnalyzer, GeoFeed } from "./GeoFeed";
 import { GeoMailReview } from "./GeoMailReview";
-import { GeoSources, type Audience, type Verified } from "./GeoSources";
+import { GeoSources } from "./GeoSources";
 import { useAuth } from "@/hooks/useAuth";
-import { cronSnapshot, saveMeasurements } from "./cronSnapshot";
+import { saveMeasurements } from "./cronSnapshot";
 import {
   GEO_RUN_APPROVED,
   GEO_EDGE_ENABLED,
 } from "../../../../supabase/functions/_shared/geo-release";
-import type {
-  Draft,
-  DraftVerdict,
-} from "../../../../supabase/functions/_shared/geo-model";
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   ArrowUpLeft,
   ChevronDown,
@@ -25,7 +22,6 @@ import {
   Telescope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { useOrganicOpportunities } from "@/hooks/useOrganicOpportunities";
 import {
   combineSamples,
@@ -36,44 +32,15 @@ import {
   engines,
   rank,
   shift,
-  inventory,
   type Citation,
-  type Decision,
-  type Page,
-  type Report,
   type Sample,
 } from "../../../../supabase/functions/_shared/geo-model";
 
-type Snapshot = {
-  report: Report | null;
-  prior: unknown;
-  audience?: Audience;
-  sources?: Sources;
-  discovery?: Discovery;
-  verified?: Verified;
-  organicDays?: number;
-  organicSessions?: number | null;
-  queue?: Draft[];
-  verdicts?: DraftVerdict[];
-  reviews: Decision[];
-  samples?: Sample[];
-  citations?: Citation[];
-  canReview: boolean;
-  configured: boolean;
-};
 const fmt = (n?: number) =>
   n == null ? "אין נתון" : n.toLocaleString("he-IL");
 const date = (s: string) => new Date(s).toLocaleDateString("he-IL");
 const field =
   "rounded-lg border bg-background px-3 py-2 min-w-0 max-w-full text-sm";
-async function invoke(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke("geo-autopilot", {
-    body,
-  });
-  if (error || data?.error)
-    throw Error("הפעולה לא הושלמה. יש לבדוק הרשאה, נתונים וזמינות שירות.");
-  return data;
-}
 function download(value: unknown, name: string) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
@@ -106,25 +73,7 @@ export function GeoAutopilot() {
   const { isAdmin } = useAuth();
   const persist = GEO_RUN_APPROVED && (GEO_EDGE_ENABLED || isAdmin);
   const organic = useOrganicOpportunities(28);
-  const catalog = useQuery<Page[]>({
-    queryKey: ["geo-inventory"],
-    queryFn: async () =>
-      inventory(
-        await (
-          await fetch("/geo-inventory.json", { cache: "no-store" })
-        ).json(),
-      ),
-    retry: false,
-  });
-  const edge = GEO_RUN_APPROVED && GEO_EDGE_ENABLED;
-  const state = useQuery<Snapshot>({
-    queryKey: ["geo-autopilot", edge, catalog.data?.map((p) => p.hash)],
-    enabled: GEO_RUN_APPROVED && (edge || !!catalog.data),
-    queryFn: () =>
-      edge ? invoke({ action: "read" }) : cronSnapshot(catalog.data ?? []),
-    retry: false,
-    staleTime: 60000,
-  });
+  const { catalog, state, edge } = useGeoSnapshot();
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("all");
   const [question, setQuestion] = useState(0);
@@ -586,13 +535,17 @@ export function GeoAutopilot() {
                 <details key={d.hash} className="border-b">
                   <summary>
                     {d.sections[0]?.heading || d.pageId} · {date(d.updated)} ·{" "}
-                    {verdict
-                      ? verdict.state === "approved"
-                        ? "אושרה ליישום"
-                        : "נדחתה"
-                      : edge
-                        ? "ממתינה לבדיקה"
-                        : "בדיקת גרסה"}
+                    {verdict ? (
+                      verdict.state === "approved" ? (
+                        "אושרה ליישום"
+                      ) : (
+                        "נדחתה"
+                      )
+                    ) : edge ? (
+                      "טיוטה ממתינה לאישור אנה"
+                    ) : (
+                      <GeoDraftLabel draft={d} />
+                    )}
                   </summary>
                   <div className="space-y-3 pb-3">
                     {d.sections.map((section, index) => (

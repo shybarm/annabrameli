@@ -58,7 +58,7 @@ function OverviewStats({ pages, hasLiveData }: { pages: ScoredPage[]; hasLiveDat
       {hasLiveData && (
         <div className="flex items-center gap-2 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
           <Database className="h-3 w-3" />
-          ציונים מבוססים על סריקות AI חיות
+          הציונים כוללים בדיקות תוכן שמורות
         </div>
       )}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -169,7 +169,7 @@ function PageRow({ page, isLive, scannedAt, onClick }: { page: ScoredPage; isLiv
               <span className="text-sm font-semibold text-foreground">{page.titleHe}</span>
               <Badge variant="outline" className="text-[10px]">{page.type}</Badge>
               {isLive ? (
-                <Badge variant="outline" className="text-[9px] border-emerald-300 text-emerald-600 dark:text-emerald-400">● חי</Badge>
+                <Badge variant="outline" className="text-[9px] border-emerald-300 text-emerald-600 dark:text-emerald-400">בדיקה שמורה</Badge>
               ) : (
                 <Badge variant="outline" className="text-[9px] text-muted-foreground">סטטי</Badge>
               )}
@@ -222,7 +222,8 @@ function WeightBreakdown() {
 export function GeoSprint5Scoring() {
   const { scanResults } = useGeoLiveData();
   const livePages = useLiveScoredPages(scanResults);
-  const hasLiveData = Object.keys(scanResults).length > 0;
+  const siteScan = (id: string) => scanResults[id]?.dataSource === 'local_draft' ? undefined : scanResults[id];
+  const hasLiveData = livePages.some(p => !!siteScan(p.id));
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -277,8 +278,8 @@ export function GeoSprint5Scoring() {
           <div className="space-y-3">
             {filtered.map(p => (
               <PageRow key={p.id} page={p}
-                isLive={!!scanResults[p.id]}
-                scannedAt={scanResults[p.id]?.scannedAt}
+                isLive={!!siteScan(p.id)}
+                scannedAt={siteScan(p.id)?.scannedAt}
                 onClick={() => setSelectedPage(p)} />
             ))}
           </div>

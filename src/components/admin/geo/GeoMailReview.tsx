@@ -1,14 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useGeoReview } from "./useGeoReview";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import {
-  revision,
-  readProof,
-  verifyDecision,
-  type Item,
-  type Proof,
-} from "@/lib/geo/review-mail";
+import { readProof, verifyDecision, type Item } from "@/lib/geo/review-mail";
 
 function saveText(name: string, value: string) {
   const url = URL.createObjectURL(
@@ -57,39 +51,7 @@ function brief(item: Item, id: string) {
 export function GeoMailReview({ item, admin }: { item: Item; admin: boolean }) {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
-  const { data: id } = useQuery({
-    queryKey: ["geo-review-revision", item],
-    queryFn: () => revision(item),
-    staleTime: Infinity,
-  });
-  const key = "geo_autopilot:proof:" + id;
-  const result = useQuery({
-    queryKey: ["geo-review-proof", id],
-    enabled: !!id,
-    retry: false,
-    staleTime: 60000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("clinic_settings")
-        .select("value,updated_at")
-        .eq("key", key)
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return null;
-      try {
-        const proof = data.value as unknown as Proof;
-        return {
-          stamp: data.updated_at,
-          verified: await verifyDecision(proof, id!),
-          proof,
-        };
-      } catch {
-        return { stamp: data.updated_at, verified: null, proof: null };
-      }
-    },
-  });
-  const signed = result.data?.verified;
-  const valid = signed && signed.expires > Date.now();
+  const { id, key, result, signed, valid } = useGeoReview(item);
   async function upload(file: File) {
     if (!id || !admin || saving || result.isFetching || result.isError) return;
     setNotice("");

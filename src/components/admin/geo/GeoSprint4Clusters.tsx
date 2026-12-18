@@ -1,3 +1,4 @@
+import { PublicationLabel } from './GeoPublication';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   TOPIC_CLUSTERS, COVERAGE_VERDICT_MAP, ROLE_META, INTENT_LABELS,
@@ -54,7 +55,7 @@ function OverviewStats({ pendingActions, completedActions }: { pendingActions: n
   const stats = [
     { label: 'אשכולות', value: TOPIC_CLUSTERS.length, icon: Layers, accent: 'text-primary' },
     { label: 'סה"כ דפים', value: totalPages, icon: Target, accent: 'text-primary' },
-    { label: 'דפים חסרים', value: missing, icon: XCircle, accent: 'text-destructive' },
+    { label: 'פערי תוכן', value: missing, icon: XCircle, accent: 'text-amber-700' },
     { label: 'פעולות בהמתנה', value: pendingActions, icon: ClipboardList, accent: 'text-amber-600 dark:text-amber-400' },
     { label: 'כיסוי ממוצע', value: `${avgCoverage}%`, icon: TrendingUp, accent: 'text-emerald-600 dark:text-emerald-400' },
   ];
@@ -229,6 +230,7 @@ function PageRow({
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${roleMeta.color}`}>
             {roleMeta.label}
           </span>
+          {page.draftId && <PublicationLabel id={page.draftId} />}
           <span className="text-sm font-medium text-foreground truncate">{page.titleHe}</span>
         </div>
         {page.path && <p className="text-[11px] text-muted-foreground font-mono truncate">{page.path}</p>}
@@ -428,8 +430,8 @@ function ActionLogPanel({ actions, onExecute, processing }: {
       </CardHeader>
       <CardContent className="space-y-2 max-h-[300px] overflow-y-auto">
         {actions.map(action => {
-          const isDraftOnly = !action.pagePath && (action.type === 'generate_draft' || action.type === 'create_brief');
-          const completedLabel = isDraftOnly && action.status === 'completed' ? 'טיוטה נשמרה' : statusLabels[action.status];
+          const isDraftOnly = (action.type === 'generate_draft' || action.type === 'create_brief');
+          const completedLabel = isDraftOnly && action.status === 'completed' ? (action.type === 'create_brief' ? 'בריף נשמר' : 'טיוטה נשמרה') : statusLabels[action.status];
           const completedColor = isDraftOnly && action.status === 'completed'
             ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
             : statusColors[action.status];
@@ -444,7 +446,7 @@ function ActionLogPanel({ actions, onExecute, processing }: {
                 <p className="text-[10px] text-muted-foreground">
                   {action.metadata.actionLabel || action.type}
                   {isDraftOnly && action.status === 'completed' && (
-                    <span className="text-destructive mr-1"> · דף לא קיים באתר</span>
+                    <span className="text-amber-700 mr-1"> · נשמר לעריכה בלבד</span>
                   )}
                 </p>
               </div>
@@ -535,7 +537,7 @@ function ClusterCard({
             <p className="text-xs text-muted-foreground leading-relaxed">{cluster.summary}</p>
             <div className="flex gap-3 text-[11px]">
               <span className="text-primary font-medium">{existing} קיימים</span>
-              {missing > 0 && <span className="text-destructive font-medium">{missing} חסרים</span>}
+              {missing > 0 && <span className="text-amber-700 font-medium">{missing} פערי תוכן</span>}
               {weak > 0 && <span className="text-amber-600 dark:text-amber-400 font-medium">{weak} חלשים</span>}
             </div>
             {cluster.missingIntents.length > 0 && (
@@ -615,7 +617,7 @@ function CoverageDepthPanel() {
           );
         })}
         <div className="mt-4 p-3 rounded-lg border border-destructive/30 bg-destructive/5">
-          <p className="text-xs font-semibold text-destructive mb-1">⚠️ פערים קריטיים</p>
+          <p className="text-xs font-semibold text-destructive mb-1">נושאים לתכנון</p>
           <ul className="text-xs text-muted-foreground space-y-0.5">
             {sorted.filter(c => c.coverageVerdict === 'minimal' || c.coverageVerdict === 'thin').map(c => (
               <li key={c.id}>• {c.nameHe} - {c.summary}</li>
@@ -673,7 +675,7 @@ function IntentMapPanel() {
                 </div>
                 <div className="flex gap-2">
                   <Badge variant="secondary" className="text-[10px]">{totalExisting} קיימים</Badge>
-                  {totalMissing > 0 && <Badge variant="destructive" className="text-[10px]">{totalMissing} חסרים</Badge>}
+                  {totalMissing > 0 && <Badge variant="outline" className="text-[10px]">{totalMissing} פערי תוכן</Badge>}
                 </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-1.5">

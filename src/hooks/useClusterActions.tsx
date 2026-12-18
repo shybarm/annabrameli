@@ -387,7 +387,7 @@ export function useClusterActions() {
         if (isMissingPage && isDraftAction) {
           toast.success(
             `${ACTION_LABELS[action.type]} נשמר: ${action.pageTitle}`,
-            { description: 'טיוטה/בריף בלבד - הדף עדיין לא קיים כנתיב באתר' }
+            { description: 'נשמר לעריכה בלבד. פרסום תוכן רפואי מחייב את אישור אנה.' }
           );
         } else {
           toast.success(`${ACTION_LABELS[action.type]} הושלם: ${action.pageTitle}`);

@@ -12,10 +12,10 @@ import {
   RECOMMENDATION_STATUS_CONFIG,
   VERSION_TYPE_CONFIG,
 } from '@/data/geo-live-content';
-import { isRouteRegistered } from '@/data/geo-known-routes';
-import { WORKSPACE_BRIEFS } from '@/data/geo-workspace-briefs';
+import { planned } from '@/lib/geo/publication';
+import { usePublication } from './usePublication';
 import {
-  AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Edit3, Eye,
+  Check, ChevronDown, ChevronUp, Clock, Edit3, Eye,
   History, RotateCcw, Send, ShieldCheck, X,
 } from 'lucide-react';
 
@@ -48,7 +48,7 @@ function RecStatusBadge({ status }: { status: RecommendationStatus }) {
 type ViewMode = 'live' | 'recommendation' | 'applied';
 
 const VIEW_LABELS: Record<ViewMode, { label: string; icon: typeof Eye }> = {
-  live:           { label: 'תוכן נוכחי', icon: Eye },
+  live:           { label: 'תוכן בעורך', icon: Eye },
   recommendation: { label: 'המלצה',      icon: Edit3 },
   applied:        { label: 'תוצאה',      icon: Check },
 };
@@ -113,7 +113,7 @@ function RecommendationCard({
             {/* Current live */}
             <div className="p-2.5 rounded bg-muted/30 border border-border/50">
               <p className="text-[10px] font-semibold text-muted-foreground mb-1 flex items-center gap-1">
-                <Eye className="h-3 w-3" /> {rec.targetField === 'heading' ? 'כותרת נוכחית באתר' : 'תוכן נוכחי באתר'}
+                <Eye className="h-3 w-3" /> {rec.targetField === 'heading' ? 'כותרת בעורך' : 'תוכן בעורך'}
               </p>
               {liveValue ? (
                 <p className="text-foreground whitespace-pre-wrap">{liveValue}</p>
@@ -477,26 +477,11 @@ export function GeoLiveEditor({
   const totalCount = recommendations.length;
   const currentVersion = deriveVersionType(liveContent);
 
-  // Determine if this page has a real route
-  const brief = WORKSPACE_BRIEFS.find(b => b.id === liveContent.pageId);
-  const pagePath = brief?.pagePath || '';
-  const routeExists = isRouteRegistered(pagePath);
-
+  const {pages}=usePublication();
+  const isNew=planned(liveContent.pageId,pages);
   return (
     <div className="space-y-4" dir="rtl">
-      {/* Route existence warning */}
-      {!routeExists && pagePath && (
-        <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-destructive/30 bg-destructive/5 text-xs text-destructive">
-          <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-          <div>
-            <span className="font-bold">דף לא קיים באתר - </span>
-            <span>הנתיב <code className="bg-destructive/10 px-1 py-0.5 rounded text-[10px] font-mono">{pagePath}</code> מחזיר 404. התוכן המוצג כאן הוא טיוטת תוכן בלבד ואינו פורסם באתר החי.</span>
-          </div>
-        </div>
-      )}
-
-      {/* Version banner */}
-      <VersionBanner version={currentVersion} lastAppliedAt={liveContent.lastAppliedAt} />
+      {!isNew && <VersionBanner version={currentVersion} lastAppliedAt={liveContent.lastAppliedAt} />}
 
       {/* View mode & stats */}
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -581,9 +566,9 @@ export function GeoLiveEditor({
       {viewMode === 'live' && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            {routeExists
-              ? 'זהו התוכן הנוכחי של הדף. סקציות שעודכנו מסומנות בירוק. ניתן לערוך ישירות.'
-              : 'זוהי טיוטת תוכן בלבד - הדף אינו קיים באתר החי. התוכן נשמר ב-DB אך לא נגיש בכתובת URL.'}
+            {!isNew
+              ? 'זהו הנוסח בעורך. סקציות שעודכנו מסומנות בירוק. ניתן לערוך ישירות.'
+              : 'טיוטה לדף חדש. אפשר לערוך כאן את הסעיפים ולשמור את הנוסח לבדיקה.'}
           </p>
           {liveContent.sections.map((section, i) => (
             <LiveSectionCard

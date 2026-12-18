@@ -15,7 +15,7 @@ function scoreColor(score: number) {
   return 'text-destructive';
 }
 
-const iconMap: Record<string, any> = {
+const iconMap: Record<string, typeof User> = {
   physician: User, organization: Building, location: MapPin, condition: Stethoscope, procedure: Stethoscope,
 };
 
@@ -24,7 +24,8 @@ export function GeoDashboard() {
   const livePages = useLiveScoredPages(scanResults);
   const liveTasks = useLiveExecutionTasks(sprintTasks, clusterActions);
 
-  const hasScanData = Object.keys(scanResults).length > 0;
+  const siteScans = livePages.map(p => scanResults[p.id]).filter(s => s && s.dataSource !== 'local_draft');
+  const hasScanData = siteScans.length > 0;
 
   // Always use livePages as unified source (merges static + live scan data)
   const avgGeoScore = livePages.length
@@ -38,7 +39,7 @@ export function GeoDashboard() {
   const savedPages = Object.keys(contentOverrides).length;
 
   // Find most recent scan timestamp
-  const latestScanAt = Object.values(scanResults).reduce((latest, s) => {
+  const latestScanAt = siteScans.reduce((latest, s) => {
     return s.scannedAt > latest ? s.scannedAt : latest;
   }, '');
 
@@ -46,8 +47,8 @@ export function GeoDashboard() {
     { label: 'ציון GEO ממוצע', value: avgGeoScore, icon: Brain, suffix: '/10', live: hasScanData },
     { label: 'עקביות ישות', value: avgEntity, icon: Target, suffix: '/100', live: false },
     { label: 'כיסוי אשכולות', value: avgCluster, icon: TrendingUp, suffix: '%', live: false },
-    { label: 'דפים קריטיים', value: criticalPages, icon: AlertTriangle, suffix: '', live: hasScanData },
-    { label: 'דפים נשמרו', value: savedPages, icon: Database, suffix: '', live: true },
+    { label: 'ציון תוכן נמוך', value: criticalPages, icon: AlertTriangle, suffix: '', live: hasScanData },
+    { label: 'גרסאות שמורות', value: savedPages, icon: Database, suffix: '', live: true },
     { label: 'תוכנית 90 יום', value: completedTasks, icon: CheckCircle, suffix: `/${totalTasks}`, live: sprintTasks.length > 0 },
   ];
 
@@ -73,9 +74,9 @@ export function GeoDashboard() {
       {hasScanData && (
         <div className="flex items-center gap-2 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
           <Database className="h-3 w-3" />
-          הערכות שמורות מתוך {Object.keys(scanResults).length} סריקות AI
+          הערכות שמורות מתוך {siteScans.length} בדיקות תוכן
           {latestScanAt && ` • עודכן ${new Date(latestScanAt).toLocaleDateString('he-IL')}`}
-          {savedPages > 0 && ` • ${savedPages} דפים נשמרו`}
+          {savedPages > 0 && ` • ${savedPages} גרסאות שמורות`}
           {clusterActions.filter(a => a.status === 'completed').length > 0 && ` • ${clusterActions.filter(a => a.status === 'completed').length} פעולות הושלמו`}
         </div>
       )}
@@ -110,7 +111,7 @@ export function GeoDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             {topPriority.map((page) => {
-              const isLive = !!scanResults[page.id];
+              const isLive = siteScans.includes(scanResults[page.id]);
               return (
                 <div key={page.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
                   <div className="flex-1 min-w-0">

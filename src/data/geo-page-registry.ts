@@ -11,7 +11,7 @@ export type ContentSourceType =
   | 'page_content_context'     // Page reads sections from usePageContent(overrideKey)
   | 'knowledge_article_layout' // KnowledgeArticleLayout with pageId = 'knowledge:<slug>'
   | 'hardcoded'                // Page ignores overrides - content is baked in JSX
-  | 'no_route';                // Page path does not exist in App.tsx → 404
+  | 'planned';                 // New editorial page awaiting publication
 
 export interface GeoPageRegistryEntry {
   /** pageId used in the GEO system (CONTENT_TRANSFORMS, WORKSPACE_BRIEFS) */
@@ -87,22 +87,20 @@ export const GEO_PAGE_REGISTRY: GeoPageRegistryEntry[] = [
   {
     geoPageId: 'milk-allergy',
     pagePath: '/knowledge/אלרגיה-לחלב-בילדים',
-    contentSource: 'no_route',
+    contentSource: 'planned',
     overrideKey: 'milk-allergy',
     renderedSectionIndices: null,
     titleHe: 'אלרגיה לחלב בילדים',
     routeExists: false,
-    sourceNotes: 'This page does NOT have a route in App.tsx. The path /knowledge/אלרגיה-לחלב-בילדים returns 404. Any scan of this page audits content that users cannot see.',
   },
   {
     geoPageId: 'atopic-dermatitis',
     pagePath: '/knowledge/אקזמה-אטופית-בילדים',
-    contentSource: 'no_route',
+    contentSource: 'planned',
     overrideKey: 'atopic-dermatitis',
     renderedSectionIndices: null,
     titleHe: 'אקזמה אטופית בילדים',
     routeExists: false,
-    sourceNotes: 'This page does NOT have a route in App.tsx. The path /knowledge/אקזמה-אטופית-בילדים returns 404. Any scan of this page audits content that users cannot see.',
   },
 ];
 
@@ -127,7 +125,7 @@ export function getOverrideKeyForPage(geoPageId: string): string {
  * and what the live page actually renders.
  */
 export interface ContentSourceMismatch {
-  type: 'no_route' | 'partial_render' | 'override_key_mismatch' | 'hardcoded';
+  type: 'unverified' | 'partial_render' | 'override_key_mismatch' | 'hardcoded';
   severity: 'critical' | 'warning' | 'info';
   message: string;
   details: string;
@@ -137,8 +135,8 @@ export function detectMismatches(geoPageId: string): ContentSourceMismatch[] {
   const entry = getRegistryEntry(geoPageId);
   if (!entry) {
     return [{
-      type: 'no_route',
-      severity: 'critical',
+      type: 'unverified',
+      severity: 'warning',
       message: 'דף לא רשום ברגיסטרי',
       details: `הדף "${geoPageId}" לא קיים ברגיסטרי הדפים. לא ניתן לאמת התאמה בין סריקה לדף חי.`,
     }];
@@ -146,13 +144,14 @@ export function detectMismatches(geoPageId: string): ContentSourceMismatch[] {
 
   const mismatches: ContentSourceMismatch[] = [];
 
-  // 1. Page has no route (404)
-  if (!entry.routeExists || entry.contentSource === 'no_route') {
+  // A proposed URL has no published counterpart to compare with.
+  if (entry.contentSource === 'planned') return [];
+  if (!entry.routeExists) {
     mismatches.push({
-      type: 'no_route',
-      severity: 'critical',
-      message: 'הדף לא קיים באתר (404)',
-      details: `הנתיב ${entry.pagePath} מחזיר 404. תוכן שנסרק אינו נגיש למשתמשים או לזחלנים.`,
+      type: 'unverified',
+      severity: 'warning',
+      message: 'הכתובת דורשת אימות',
+      details: 'אין התאמה לרשימת הנתיבים. יש לבדוק את הכתובת באתר החי.',
     });
   }
 
@@ -196,6 +195,8 @@ export function isScanTrustworthy(geoPageId: string): {
   trustworthy: boolean;
   reason?: string;
 } {
+  const entry = getRegistryEntry(geoPageId);
+  if (!entry?.routeExists) return { trustworthy: false, reason: entry?.contentSource === 'planned' ? 'בדיקת טיוטה בלבד' : 'לא אומתה כתובת ציבורית' };
   const mismatches = detectMismatches(geoPageId);
   const criticals = mismatches.filter(m => m.severity === 'critical');
 

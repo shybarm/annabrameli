@@ -1,3 +1,5 @@
+import { planned } from '@/lib/geo/publication';
+import { usePublication } from './usePublication';
 import { type ContentTransform, type DraftSection } from '@/data/geo-content-transforms';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -7,6 +9,7 @@ import {
 } from 'lucide-react';
 
 export function DiagnosisTab({ transform }: { transform: ContentTransform }) {
+  const isNew = planned(transform.pageId, usePublication().pages);
   const d = transform.diagnosis;
   return (
     <div className="space-y-5">
@@ -40,11 +43,11 @@ export function DiagnosisTab({ transform }: { transform: ContentTransform }) {
       </div>
       <div className="space-y-2">
         <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-          <Zap className="h-4 w-4 text-destructive" />חוסמי GEO - למה AI לא יצטט את הדף
+          <Zap className="h-4 w-4" />{isNew ? 'בדיקות לקראת פרסום' : 'חוסמי GEO'}
         </h4>
         {d.geoBlockers.map((b, i) => (
-          <div key={i} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-destructive/5 border border-destructive/20">
-            <span className="text-destructive mt-0.5">✗</span>
+          <div key={i} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-muted/50 border">
+            <span>{isNew ? '•' : '✗'}</span>
             <span className="text-foreground">{b}</span>
           </div>
         ))}
@@ -149,7 +152,7 @@ export function ChangeLogTab({ changeLog }: { changeLog: ContentTransform['chang
         <div key={i} className="p-4 rounded-lg bg-card border border-border/50 space-y-2">
           <Badge variant="outline" className="text-[10px]">{item.area}</Badge>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-2 rounded bg-destructive/5 border border-destructive/20">
+            <div className="p-2 rounded bg-muted/50 border">
               <p className="text-[10px] font-semibold text-destructive mb-1">לפני</p>
               <p className="text-foreground">{item.before}</p>
             </div>

@@ -1,10 +1,14 @@
+import type { CurrentPageSection } from '@/data/geo-current-page-content';
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import {
   CONTENT_TRANSFORMS, WORKFLOW_STATUS_CONFIG, PRIORITY_CONFIG,
   type ContentTransform, type WorkflowStatus, type PriorityLevel,
 } from '@/data/geo-content-transforms';
-import { isRouteRegistered } from '@/data/geo-known-routes';
+import { planned } from '@/lib/geo/publication';
+import { PublicationLabel } from './GeoPublication';
+import { usePublication } from './usePublication';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   initializeLiveContent, initializeRecommendations,
   type LivePageContent, type EditableRecommendation,
@@ -38,11 +42,10 @@ import {
 // ── Default workflow seeds (used as fallback before DB loads) ──
 const DEFAULT_WORKFLOWS: Record<string, PageWorkflow> = Object.fromEntries(
   CONTENT_TRANSFORMS.map(t => {
-    const brief = WORKSPACE_BRIEFS.find(b => b.id === t.pageId);
-    const isNew = brief && brief.currentGeoScore === 0;
+    const isNew = planned(t.pageId);
     return [t.pageId, {
-      status: isNew ? 'rewrite_needed' : 'not_reviewed',
-      priority: t.diagnosis.geoBlockers.length >= 3 ? 'critical' : t.diagnosis.geoBlockers.length >= 2 ? 'high' : 'medium',
+      status: isNew ? 'medical_review' : 'not_reviewed',
+      priority: isNew ? 'medium' : t.diagnosis.geoBlockers.length >= 3 ? 'critical' : t.diagnosis.geoBlockers.length >= 2 ? 'high' : 'medium',
       owner: '',
       lastReviewed: '',
       notes: '',
@@ -74,12 +77,15 @@ function TransformCard({
   scanResult?: GeoScanResult | null;
   hasDraft?: boolean;
 }) {
+  const { pages } = usePublication();
+  const isNew = planned(transform.pageId, pages);
   const brief = WORKSPACE_BRIEFS.find(b => b.id === transform.pageId);
   if (!brief) return null;
-  const blockers = scanResult?.blockers?.length ?? transform.diagnosis.geoBlockers.length;
+  const blockers = scanResult?.dataSource === 'local_draft' ? transform.diagnosis.geoBlockers.length
+    : scanResult?.blockers?.length ?? transform.diagnosis.geoBlockers.length;
   const changes = transform.changeLog.length;
   const currentScore = scanResult?.overallScore ?? brief.currentGeoScore;
-  const routeExists = isRouteRegistered(brief.pagePath);
+
 
   return (
     <Card
@@ -90,25 +96,14 @@ function TransformCard({
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <StatusBadge status={workflow.status} />
-              <PriorityBadge priority={workflow.priority} />
+              {!isNew && !hasDraft && <StatusBadge status={workflow.status} />}
+              <PublicationLabel id={transform.pageId} hasDraft={hasDraft} />
+              {!isNew && <PriorityBadge priority={workflow.priority} />}
               <Badge variant="outline" className="text-[10px]">{brief.pageType}</Badge>
-              {!routeExists && (
-                <Badge className="text-[9px] bg-destructive/10 text-destructive gap-1">
-                  <XCircle className="h-2.5 w-2.5" />
-                  דף לא קיים באתר
-                </Badge>
-              )}
               {scanResult && (
                 <Badge className="text-[9px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 gap-1">
                   <CheckCircle2 className="h-2.5 w-2.5" />
-                  נסרק
-                </Badge>
-              )}
-              {hasDraft && (
-                <Badge className="text-[9px] bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 gap-1">
-                  <PenLine className="h-2.5 w-2.5" />
-                  טיוטה
+                  {isNew || scanResult.dataSource === 'local_draft' ? 'ציון טיוטה' : 'בדיקה שמורה'}
                 </Badge>
               )}
             </div>
@@ -116,7 +111,7 @@ function TransformCard({
             <p className="text-[11px] font-mono text-muted-foreground mt-0.5">{brief.pagePath}</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`text-2xl font-bold ${currentScore >= 7 ? 'text-primary' : currentScore >= 5 ? 'text-amber-600' : currentScore === 0 ? 'text-muted-foreground' : 'text-destructive'}`}>
+            <span className={`text-2xl font-bold ${isNew ? 'text-muted-foreground' : currentScore >= 7 ? 'text-primary' : currentScore >= 5 ? 'text-amber-600' : currentScore === 0 ? 'text-muted-foreground' : 'text-destructive'}`}>
               {currentScore || '-'}
             </span>
             <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -124,7 +119,7 @@ function TransformCard({
           </div>
         </div>
         <div className="flex items-center gap-4 text-[11px] text-muted-foreground flex-wrap">
-          <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3 text-destructive" />{blockers} חוסמי GEO</span>
+          {isNew ? <span>כתובת מתוכננת · טרם פורסם</span> : <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" />{blockers} חוסמי תוכן</span>}
           <span className="flex items-center gap-1"><FileText className="h-3 w-3" />{transform.draft.length} סקציות</span>
           <span className="flex items-center gap-1"><RefreshCw className="h-3 w-3" />{changes} שינויים</span>
           {scanResult?.scannedAt && (
@@ -146,9 +141,10 @@ function TransformCard({
 }
 
 function WorkflowTab({
-  workflow, onChange,
+  workflow, onChange, isNew,
 }: {
   workflow: PageWorkflow;
+  isNew: boolean;
   onChange: (updated: PageWorkflow) => void;
 }) {
   return (
@@ -156,14 +152,14 @@ function WorkflowTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-muted-foreground">סטטוס</label>
-          <Select value={workflow.status} onValueChange={(v) => onChange({ ...workflow, status: v as WorkflowStatus })}>
+          {isNew ? <p className="text-xs">דף חדש. החלטת אנה נבדקת לפי הגרסה השמורה בלשונית GEO Autopilot.</p> : <Select value={workflow.status} onValueChange={(v) => onChange({ ...workflow, status: v as WorkflowStatus })}>
             <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               {ALL_STATUSES.map(s => (
                 <SelectItem key={s} value={s} className="text-xs">{WORKFLOW_STATUS_CONFIG[s].label}</SelectItem>
               ))}
             </SelectContent>
-          </Select>
+          </Select>}
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-muted-foreground">עדיפות</label>
@@ -195,6 +191,7 @@ function WorkflowTab({
 
 // ── Scan Results Panel ──
 function ScanResultsPanel({ scanResult, previousScore }: { scanResult: GeoScanResult; previousScore: number }) {
+  const isDraft = planned(scanResult.pageId, usePublication().pages) || scanResult.dataSource === 'local_draft';
   const dims = scanResult.dimensions;
   const dimArray = Array.isArray(dims) ? dims : Object.entries(dims).map(([key, val]) => ({ ...val, dimension: key }));
   const scoreDiff = scanResult.overallScore - previousScore;
@@ -205,9 +202,9 @@ function ScanResultsPanel({ scanResult, previousScore }: { scanResult: GeoScanRe
       <div className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-l from-primary/10 to-transparent border border-primary/20">
         <div className="text-center">
           <div className="text-3xl font-bold text-foreground">{scanResult.overallScore}</div>
-          <div className="text-[10px] text-muted-foreground">ציון GEO</div>
+          <div className="text-[10px] text-muted-foreground">{isDraft ? 'ציון טיוטה' : 'ציון GEO'}</div>
         </div>
-        {previousScore > 0 && (
+        {!isDraft && previousScore > 0 && (
           <div className={`flex items-center gap-1 text-sm font-bold ${scoreDiff > 0 ? 'text-emerald-600' : scoreDiff < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
             <TrendingUp className="h-4 w-4" />
             {scoreDiff > 0 ? '+' : ''}{scoreDiff.toFixed(1)}
@@ -222,7 +219,7 @@ function ScanResultsPanel({ scanResult, previousScore }: { scanResult: GeoScanRe
       {/* Dimensions */}
       <div className="space-y-2">
         <h4 className="text-sm font-bold text-foreground">ציון לפי ממד</h4>
-        {dimArray.map((d: any, i: number) => (
+        {dimArray.map((d, i) => (
           <div key={d.dimension || i} className="p-3 rounded-lg border border-border/50 bg-card space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-foreground">{d.dimension || `ממד ${i + 1}`}</span>
@@ -290,7 +287,7 @@ function TransformDetail({
   onSavePermanent, isSaving, savePhase, saveButtonLabel,
   onReAudit, isScanning,
   scanResult,
-  hasDraft, draftSections, activeVersion, onVersionSwitch,
+  hasDraft, activeVersion, onVersionSwitch,
 }: {
   transform: ContentTransform | null;
   open: boolean;
@@ -311,14 +308,15 @@ function TransformDetail({
   isScanning: boolean;
   scanResult: GeoScanResult | null;
   hasDraft?: boolean;
-  draftSections?: any[];
   activeVersion?: 'applied' | 'draft';
   onVersionSwitch?: (v: 'applied' | 'draft') => void;
 }) {
+  const { pages } = usePublication();
   if (!transform || !workflow || !liveContent) return null;
   const brief = WORKSPACE_BRIEFS.find(b => b.id === transform.pageId);
   if (!brief) return null;
 
+  const isNew = planned(transform.pageId, pages);
   const appliedCount = recommendations.filter(r => r.status === 'applied').length;
   const mismatches = detectMismatches(transform.pageId);
   const registryEntry = getRegistryEntry(transform.pageId);
@@ -331,10 +329,11 @@ function TransformDetail({
           <DialogTitle className="text-base flex items-center gap-3">
             <Microscope className="h-5 w-5 text-primary" />
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
                 <p className="truncate">{brief.suggestedTitle}</p>
-                <StatusBadge status={workflow.status} />
-                <PriorityBadge priority={workflow.priority} />
+                {!isNew && !hasDraft && <StatusBadge status={workflow.status} />}
+                <PublicationLabel id={transform.pageId} hasDraft={hasDraft} />
+                {!isNew && <PriorityBadge priority={workflow.priority} />}
                 {appliedCount > 0 && (
                   <Badge className="text-[9px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
                     {appliedCount} הוחלו
@@ -342,7 +341,7 @@ function TransformDetail({
                 )}
                 {scanResult && (
                   <Badge className="text-[9px] bg-primary/10 text-primary gap-1">
-                    GEO {scanResult.overallScore}
+                    {isNew || scanResult.dataSource === 'local_draft' ? 'ציון טיוטה' : 'GEO'} {scanResult.overallScore}
                   </Badge>
                 )}
               </div>
@@ -351,6 +350,9 @@ function TransformDetail({
           </DialogTitle>
         </DialogHeader>
 
+        {isNew && <p className="rounded-lg border bg-muted/30 p-3 text-sm">
+          זו כתובת מתוכננת. הציון מתייחס לטיוטה בלבד. פרסום העמוד דורש אישור של אנה והפצה דרך Git.
+        </p>}
         {/* Scan-vs-Live Mismatch Warnings */}
         {mismatches.length > 0 && (
           <div className="space-y-1.5 mt-2">
@@ -376,7 +378,7 @@ function TransformDetail({
         {scanResult && (
           <div className="flex items-center flex-wrap gap-2 mt-2 p-2 rounded-lg border border-border/50 bg-muted/10 text-[10px] text-muted-foreground">
             <span className="font-semibold">מקור סריקה:</span>
-            <Badge variant="outline" className="text-[9px]">{scanResult.dataSource === 'db_override' ? 'DB Override' : scanResult.dataSource === 'client_provided' ? 'תוכן מהעורך' : scanResult.dataSource || 'לא ידוע'}</Badge>
+            <Badge variant="outline" className="text-[9px]">{isNew || scanResult.dataSource === 'local_draft' ? 'בדיקת טיוטה' : scanResult.dataSource === 'db_override' ? 'DB Override' : scanResult.dataSource === 'client_provided' ? 'תוכן מהעורך' : scanResult.dataSource || 'לא ידוע'}</Badge>
             {scanResult.overrideKeyUsed && scanResult.overrideKeyUsed !== transform.pageId && (
               <span>מפתח: <code className="bg-muted px-1 rounded">{scanResult.overrideKeyUsed}</code></span>
             )}
@@ -386,17 +388,17 @@ function TransformDetail({
             {scanResult.contentHash && (
               <span>hash: <code className="bg-muted px-1 rounded">{scanResult.contentHash.substring(0, 8)}</code></span>
             )}
-            {registryEntry && registryEntry.overrideKey !== transform.pageId && (
+            {!isNew && registryEntry && registryEntry.overrideKey !== transform.pageId && (
               <span className="text-amber-600 dark:text-amber-400">⚠ מפתח חי: {registryEntry.overrideKey}</span>
             )}
             {hasCriticalMismatch && (
-              <span className="text-destructive font-bold">⛔ הסריקה לא מהימנה - מקור שונה מהדף החי</span>
+              <span className="text-destructive font-bold">נדרש אימות של מקור התוכן</span>
             )}
           </div>
         )}
 
         {/* Version indicator */}
-        {(hasDraft || activeVersion) && (
+        {!isNew && (hasDraft || activeVersion) && (
           <div className="flex items-center gap-2 mt-2 p-2 rounded-lg border border-border/50 bg-muted/20">
             <span className="text-[10px] font-semibold text-muted-foreground">גרסה:</span>
             <button
@@ -456,7 +458,7 @@ function TransformDetail({
           <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="editor" className="text-xs">עריכת טיוטה</TabsTrigger>
             <TabsTrigger value="scan" className="text-xs gap-1">
-              סריקת GEO
+              בדיקת טיוטה
               {scanResult && <span className="text-[9px] bg-primary/20 px-1 rounded">{scanResult.overallScore}</span>}
             </TabsTrigger>
             <TabsTrigger value="workflow" className="text-xs">מעקב</TabsTrigger>
@@ -480,12 +482,12 @@ function TransformDetail({
               <div className="text-center py-12 space-y-3">
                 <RefreshCw className="h-8 w-8 text-muted-foreground mx-auto" />
                 <p className="text-sm text-muted-foreground">לחץ "בדיקה מקומית" כדי לסרוק את הדף</p>
-                <p className="text-xs text-muted-foreground">הסריקה מנתחת את התוכן הנוכחי של הדף ומחשבת ציון GEO חדש</p>
+                <p className="text-xs text-muted-foreground">הבדיקה מנתחת את תוכן העורך ומחשבת ציון לטיוטה</p>
               </div>
             )}
           </TabsContent>
           <TabsContent value="workflow" className="mt-4">
-            <WorkflowTab workflow={workflow} onChange={onWorkflowChange} />
+            <WorkflowTab isNew={isNew} workflow={workflow} onChange={onWorkflowChange} />
           </TabsContent>
           <TabsContent value="diagnosis" className="mt-4">
             <DiagnosisTab transform={transform} />
@@ -507,6 +509,8 @@ type SavePhase = 'idle' | 'saving' | 'rescanning' | 'done' | 'error';
 
 // ── Main component ──
 export function GeoContentTransform() {
+  const { pages } = usePublication();
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<ContentTransform | null>(null);
   const { workflows, checklists, updateWorkflow, toggleChecklistItem } = useGeoWorkflows(DEFAULT_WORKFLOWS);
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -519,36 +523,42 @@ export function GeoContentTransform() {
   /** Track which version (applied | draft) the user is viewing per page */
   const [activeVersion, setActiveVersion] = useState<Record<string, 'applied' | 'draft'>>({});
   /** Store draft content per page (loaded from DB) */
-  const [draftContents, setDraftContents] = useState<Record<string, any[]>>({});
+  const [draftContents, setDraftContents] = useState<Record<string, CurrentPageSection[]>>({});
   /** Pages that have a draft version in DB */
+  const [versionsReady, setVersionsReady] = useState(false);
   const [pagesWithDraft, setPagesWithDraft] = useState<Set<string>>(new Set());
 
   // Load persisted overrides on mount and push into PageContentContext
   // Also detect which pages have draft versions
   useEffect(() => {
-    loadAllOverrides().then(overrides => {
+    let active = true;
+    const load = loadAllOverrides().then(overrides => {
+      if (!active) return;
       for (const [pageId, sections] of Object.entries(overrides)) {
         setPageContentSections(pageId, sections);
       }
     });
 
     // Load draft versions separately
-    (async () => {
+    const versions = (async () => {
       const { data } = await supabase
-        .from('page_content_overrides' as any)
+        .from('page_content_overrides')
         .select('page_id, sections, version_label')
         .eq('version_label', 'draft');
-      if (data) {
+      if (data && active) {
         const drafts = new Set<string>();
-        const draftMap: Record<string, any[]> = {};
-        for (const row of data as any[]) {
+        const draftMap: Record<string, CurrentPageSection[]> = {};
+        for (const row of data) {
+          if (!Array.isArray(row.sections)) continue;
           drafts.add(row.page_id);
-          draftMap[row.page_id] = row.sections;
+          draftMap[row.page_id] = row.sections as unknown as CurrentPageSection[];
         }
         setPagesWithDraft(drafts);
         setDraftContents(draftMap);
       }
     })();
+    void Promise.all([load, versions]).then(() => { if (active) setVersionsReady(true); });
+    return () => { active = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live content and recommendations state per page
@@ -582,9 +592,10 @@ export function GeoContentTransform() {
 
     setPagesWithDraft(prev => new Set([...prev, selected.pageId]));
     setDraftContents(prev => ({ ...prev, [selected.pageId]: sections }));
+    void queryClient.invalidateQueries({queryKey:['geo-autopilot']});
     setSavePhase('done');
     setTimeout(() => setSavePhase('idle'), 4000);
-  }, [selected, liveContents, savePage, upsertContentOverride]);
+  }, [selected, liveContents, savePage, upsertContentOverride, queryClient]);
 
   const handleReAudit = useCallback(async () => {
     if (!selected) return;
@@ -592,7 +603,7 @@ export function GeoContentTransform() {
     // Use existing editor state, or load from persisted content, then static fallback
     let content = liveContents[pageId];
     if (!content) {
-      const persisted = getPersistedSections(pageId);
+      const persisted = draftContents[pageId] ?? getPersistedSections(pageId);
       content = initializeLiveContent(pageId, persisted.length > 0 ? persisted : undefined);
     }
     const brief = WORKSPACE_BRIEFS.find(b => b.id === pageId);
@@ -608,20 +619,14 @@ export function GeoContentTransform() {
       // Reconcile recommendations against current content after rescan
       const reconciledRecs = initializeRecommendations(pageId, content.sections);
       setAllRecommendations(prev => ({ ...prev, [pageId]: reconciledRecs }));
-
-      updateWorkflow(pageId, {
-        ...workflows[pageId],
-        status: 're_audit',
-        lastReviewed: new Date().toISOString().split('T')[0],
-      });
     }
-  }, [selected, liveContents, rescanPage, getPersistedSections, updateWorkflow, workflows]);
+  }, [selected, liveContents, rescanPage, getPersistedSections, draftContents]);
 
   const handleGeneralAudit = useCallback(async () => {
     for (const t of CONTENT_TRANSFORMS) {
       let content = liveContents[t.pageId];
       if (!content) {
-        const persisted = getPersistedSections(t.pageId);
+        const persisted = draftContents[t.pageId] ?? getPersistedSections(t.pageId);
         content = initializeLiveContent(t.pageId, persisted.length > 0 ? persisted : undefined);
       }
       const brief = WORKSPACE_BRIEFS.find(b => b.id === t.pageId);
@@ -632,25 +637,19 @@ export function GeoContentTransform() {
         brief?.suggestedTitle,
         brief?.pagePath,
       );
-
-      updateWorkflow(t.pageId, {
-        ...workflows[t.pageId],
-        status: 're_audit',
-        lastReviewed: new Date().toISOString().split('T')[0],
-      });
     }
-  }, [liveContents, rescanPage, getPersistedSections, updateWorkflow, workflows]);
+  }, [liveContents, rescanPage, getPersistedSections, draftContents]);
 
   // Initialize live content via effect instead of during render
   const ensureLiveContent = useCallback((pageId: string) => {
     if (liveContents[pageId]) return;
-    const persisted = getPersistedSections(pageId);
+    const persisted = draftContents[pageId] ?? getPersistedSections(pageId);
     const content = initializeLiveContent(
       pageId,
       persisted.length > 0 ? persisted : undefined,
     );
     setLiveContents(prev => ({ ...prev, [pageId]: content }));
-  }, [liveContents, getPersistedSections]);
+  }, [liveContents, getPersistedSections, draftContents]);
 
   const ensureRecommendations = useCallback((pageId: string) => {
     if (allRecommendations[pageId]) return;
@@ -661,10 +660,10 @@ export function GeoContentTransform() {
 
   // Initialize content when a page is selected (via effect, not during render)
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !versionsReady) return;
     ensureLiveContent(selected.pageId);
     ensureRecommendations(selected.pageId);
-  }, [selected?.pageId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected?.pageId, versionsReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   const updateLiveContent = useCallback((pageId: string, content: LivePageContent) => {
@@ -680,16 +679,22 @@ export function GeoContentTransform() {
     setAllRecommendations(prev => ({ ...prev, [pageId]: recs }));
   }, []);
 
+  const group = (id:string) => planned(id,pages) ? 'planned' : workflows[id]?.status;
+  const draftCount = CONTENT_TRANSFORMS.filter(t => group(t.pageId)==='planned').length;
   const filtered = statusFilter === 'all'
     ? CONTENT_TRANSFORMS
-    : CONTENT_TRANSFORMS.filter(t => workflows[t.pageId]?.status === statusFilter);
+    : CONTENT_TRANSFORMS.filter(t => group(t.pageId) === statusFilter);
 
-  const totalBlockers = CONTENT_TRANSFORMS.reduce((s, t) => s + t.diagnosis.geoBlockers.length, 0);
+  const totalBlockers = CONTENT_TRANSFORMS.filter(t => !planned(t.pageId, pages)).reduce((sum, t) => {
+    const scan = scanResults[t.pageId];
+    return sum + (scan?.dataSource === 'local_draft' ? t.diagnosis.geoBlockers.length
+      : scan?.blockers?.length ?? t.diagnosis.geoBlockers.length);
+  }, 0);
   const totalChanges = CONTENT_TRANSFORMS.reduce((s, t) => s + t.changeLog.length, 0);
-  const scannedCount = Object.keys(scanResults).length;
+  const scannedCount = CONTENT_TRANSFORMS.filter(t => scanResults[t.pageId]).length;
 
   const statusCounts = ALL_STATUSES.reduce((acc, s) => {
-    acc[s] = CONTENT_TRANSFORMS.filter(t => workflows[t.pageId]?.status === s).length;
+    acc[s] = CONTENT_TRANSFORMS.filter(t => group(t.pageId) === s).length;
     return acc;
   }, {} as Record<string, number>);
 
@@ -728,7 +733,7 @@ export function GeoContentTransform() {
           <CardContent className="p-4 flex flex-col items-center text-center gap-1">
             <Zap className="h-5 w-5 text-destructive" />
             <span className="text-2xl font-bold text-foreground">{totalBlockers}</span>
-            <span className="text-xs text-muted-foreground">חוסמי GEO</span>
+            <span className="text-xs text-muted-foreground">חוסמי תוכן בדפים קיימים</span>
           </CardContent>
         </Card>
         <Card className="border-border/50">
@@ -742,16 +747,16 @@ export function GeoContentTransform() {
           <CardContent className="p-4 flex flex-col items-center text-center gap-1">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             <span className="text-2xl font-bold text-foreground">{scannedCount}</span>
-            <span className="text-xs text-muted-foreground">נסרקו</span>
+            <span className="text-xs text-muted-foreground">בדיקות תוכן שמורות</span>
           </CardContent>
         </Card>
         <Card className="border-border/50">
           <CardContent className="p-4 flex flex-col items-center text-center gap-1">
             <FileText className="h-5 w-5 text-purple-600 dark:text-purple-400" />
             <span className="text-2xl font-bold text-foreground">
-              {CONTENT_TRANSFORMS.filter(t => workflows[t.pageId]?.status === 'published').length}
+              {CONTENT_TRANSFORMS.filter(t => group(t.pageId) === 'published').length}
             </span>
-            <span className="text-xs text-muted-foreground">פורסמו</span>
+            <span className="text-xs text-muted-foreground">סומנו כפורסמו</span>
           </CardContent>
         </Card>
       </div>
@@ -769,6 +774,7 @@ export function GeoContentTransform() {
         >
           הכל ({CONTENT_TRANSFORMS.length})
         </button>
+        {draftCount > 0 && <Button size="sm" variant={statusFilter==='planned'?'default':'outline'} onClick={()=>setStatusFilter('planned')}>טיוטות לדפים חדשים ({draftCount})</Button>}
         {ALL_STATUSES.map(s => {
           const count = statusCounts[s] || 0;
           if (count === 0) return null;
@@ -825,7 +831,6 @@ export function GeoContentTransform() {
         isScanning={isScanning}
         scanResult={selected ? getScanResult(selected.pageId) : null}
         hasDraft={selected ? pagesWithDraft.has(selected.pageId) : false}
-        draftSections={selected ? draftContents[selected.pageId] : undefined}
         activeVersion={selected ? (activeVersion[selected.pageId] || 'applied') : 'applied'}
         onVersionSwitch={(v) => {
           if (!selected) return;
@@ -843,7 +848,7 @@ export function GeoContentTransform() {
 
       {/* General audit button */}
       <div className="flex justify-center pt-4">
-        <Button variant="outline" className="gap-2" onClick={handleGeneralAudit} disabled={isScanning}>
+        <Button variant="outline" className="gap-2" onClick={handleGeneralAudit} disabled={isScanning || !versionsReady}>
           {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           {isScanning ? 'סורק את כל הדפים...' : 'בדיקה מקומית של כל הטיוטות'}
         </Button>

@@ -208,14 +208,14 @@ export const SCORED_PAGES: ScoredPage[] = [
     ['ai-citable-first'],
   ),
 
-  mkPage('bamba', '/knowledge/bamba-at-4-months', 'במבה בגיל 4 חודשים', 'knowledge',
+  mkPage('bamba', '/knowledge/במבה-גיל-4-חודשים', 'במבה בגיל 4 חודשים', 'knowledge',
     [
       { score: 8, working: ['תשובה ישירה בפתיחה'], missing: [], fixes: [], impact: '' },
       { score: 9, working: ['ממוקד מאוד'], missing: [], fixes: [], impact: '' },
       { score: 7, working: ['תוכן אמין'], missing: ['מקור מחקרי (LEAP study)'], fixes: ['הוסף הפניה למחקר LEAP'], impact: 'evidence-based trust' },
       { score: 7, working: ['AuthorBadge'], missing: [], fixes: [], impact: '' },
       { score: 7, working: ['פסקאות קצרות'], missing: ['summary bullets'], fixes: ['הוסף 3-4 נקודות סיכום'], impact: 'snippet readiness' },
-      { score: 6, working: ['קישור ל-pillar'], missing: ['קישורים ל-rash-after-bamba, oral-food-challenge'], fixes: ['הוסף 2 קישורים רלוונטיים'], impact: 'cluster strength' },
+      { score: 6, working: ['קישור ל-pillar'], missing: ['קישורים ל-פריחה-אחרי-במבה, תגר-מזון-איך-זה-נראה'], fixes: ['הוסף 2 קישורים רלוונטיים'], impact: 'cluster strength' },
       { score: 8, working: ['כותרת ייחודית מאוד'], missing: [], fixes: [], impact: '' },
       { score: 5, working: ['CTA כללי'], missing: ['CTA ספציפי: "רוצה להתחיל במבה בבטחה?"'], fixes: ['שנה CTA לספציפי'], impact: 'conversion' },
       { score: 8, working: ['עקבי'], missing: [], fixes: [], impact: '' },
@@ -228,14 +228,14 @@ export const SCORED_PAGES: ScoredPage[] = [
     ['ai-citable-first'],
   ),
 
-  mkPage('rash-bamba', '/knowledge/rash-after-bamba', 'פריחה אחרי במבה', 'knowledge',
+  mkPage('rash-bamba', '/knowledge/פריחה-אחרי-במבה', 'פריחה אחרי במבה', 'knowledge',
     [
       { score: 7, working: ['כותרת ברורה'], missing: ['תשובה ישירה "האם זו אלרגיה?"'], fixes: ['פתח ב-"פריחה אחרי במבה לא בהכרח מעידה על אלרגיה"'], impact: 'reassurance answer' },
       { score: 8, working: ['ממוקד מאוד'], missing: [], fixes: [], impact: '' },
       { score: 7, working: ['אמין'], missing: ['סימני אזהרה מפורטים'], fixes: ['הוסף רשימת red flags'], impact: 'emergency guidance' },
       { score: 6, working: ['שם מופיע'], missing: ['AuthorBadge בולט'], fixes: ['הגדל AuthorBadge'], impact: 'expert signal' },
       { score: 6, working: ['מבנה סביר'], missing: ['comparison table: אלרגיה vs רגישות'], fixes: ['הוסף טבלת השוואה'], impact: 'high extractability' },
-      { score: 5, working: ['קישור ל-pillar'], missing: ['קישור ל-bamba-at-4-months, skin-prick'], fixes: ['הוסף 2 internal links'], impact: 'cluster linking' },
+      { score: 5, working: ['קישור ל-pillar'], missing: ['קישור ל-במבה-גיל-4-חודשים, skin-prick'], fixes: ['הוסף 2 internal links'], impact: 'cluster linking' },
       { score: 7, working: ['ייחודי'], missing: [], fixes: [], impact: '' },
       { score: 5, working: ['CTA'], missing: ['CTA ממוקד'], fixes: ['הוסף "מודאג? קבע בדיקה"'], impact: 'conversion' },
       { score: 7, working: ['עקבי'], missing: [], fixes: [], impact: '' },
@@ -248,7 +248,7 @@ export const SCORED_PAGES: ScoredPage[] = [
     ['high-value-weak-format'],
   ),
 
-  mkPage('oral-challenge', '/knowledge/oral-food-challenge', 'אתגר מזון אוראלי', 'knowledge',
+  mkPage('oral-challenge', '/knowledge/תגר-מזון-איך-זה-נראה', 'אתגר מזון אוראלי', 'knowledge',
     [
       { score: 7, working: ['מבנה ברור'], missing: ['הגדרה ישירה בשורה 1'], fixes: ['פתח ב-"אתגר מזון הוא בדיקה מבוקרת ש..."'], impact: 'definition for AI' },
       { score: 9, working: ['ממוקד ביותר'], missing: [], fixes: [], impact: '' },
@@ -267,7 +267,7 @@ export const SCORED_PAGES: ScoredPage[] = [
     ['ai-citable-first'],
   ),
 
-  mkPage('golden-guide', '/golden-guide', 'המדריך המוזהב', 'guide',
+  mkPage('golden-guide', '/guides/אלרגיה-מדריך-מקיף', 'המדריך המוזהב', 'guide',
     [
       { score: 6, working: ['תוכן עשיר'], missing: ['TL;DR + מבנה answer-first'], fixes: ['הוסף סיכום 3 משפטים בראש'], impact: 'AI summary' },
       { score: 7, working: ['ממוקד'], missing: ['כותרות משנה ספציפיות יותר'], fixes: ['שכתב כותרות ל-H2 שאלתיות'], impact: 'retrieval precision' },
@@ -287,7 +287,7 @@ export const SCORED_PAGES: ScoredPage[] = [
     ['high-value-weak-format', 'overbroad-needs-narrowing'],
   ),
 
-  mkPage('golden-rights', '/golden-guide-rights', 'מדריך זכויות ילדים אלרגיים', 'guide',
+  mkPage('golden-rights', '/guides/זכויות-ילד-אלרגי-ישראל', 'מדריך זכויות ילדים אלרגיים', 'guide',
     [
       { score: 8, working: ['תשובות ישירות לשאלות זכויות'], missing: [], fixes: [], impact: '' },
       { score: 9, working: ['ייחודי ומאוד ספציפי'], missing: [], fixes: [], impact: '' },
@@ -328,7 +328,7 @@ export const SCORED_PAGES: ScoredPage[] = [
     ['overbroad-needs-narrowing'],
   ),
 
-  mkPage('skin-prick', '/knowledge/skin-prick-pain', 'האם בדיקת דקירה כואבת?', 'knowledge',
+  mkPage('skin-prick', '/knowledge/תבחיני-עור-כואב-לילדים', 'האם בדיקת דקירה כואבת?', 'knowledge',
     [
       { score: 9, working: ['תשובה ישירה בכותרת ובפתיחה'], missing: [], fixes: [], impact: '' },
       { score: 9, working: ['שאלה אחת ממוקדת'], missing: [], fixes: [], impact: '' },

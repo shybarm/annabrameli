@@ -1,3 +1,6 @@
+import { usePublication } from '@/components/admin/geo/usePublication';
+import { getRegistryEntry } from '@/data/geo-page-registry';
+import { planned } from '@/lib/geo/publication';
 /**
  * useGeoLiveData - thin re-export layer on top of GeoLiveDataProvider context.
  * Kept for backward-compat; all state now lives in the shared provider.
@@ -60,17 +63,25 @@ function mergeScanWithStatic(scanResult: GeoScanResult, staticPage?: ScoredPage)
 }
 
 export function useLiveScoredPages(scanResults: Record<string, GeoScanResult>): ScoredPage[] {
+  const { pages } = usePublication();
   return useMemo(() => {
-    const livePages = new Map<string, ScoredPage>();
-    for (const page of SCORED_PAGES) {
-      livePages.set(page.id, page);
+    const published = (path: string) => !pages || pages.some(p => p.path === path);
+    const scores = new Map(SCORED_PAGES.filter(p => published(p.path)).map(p => [p.path, p]));
+    for (const [id, scan] of Object.entries(scanResults)) {
+      if (planned(id, pages) || scan.dataSource === 'local_draft') continue;
+      const entry = getRegistryEntry(id);
+      const path = entry?.pagePath ?? SCORED_PAGES.find(p => p.id === id)?.path;
+      if (!path || !published(path)) continue;
+      const base = SCORED_PAGES.find(p => p.path === path);
+      const previous = scores.get(path);
+      if (previous && previous !== base && scanResults[previous.id]?.scannedAt >= scan.scannedAt) continue;
+      scores.set(path, {
+        ...mergeScanWithStatic(scan, base), path,
+        titleHe: base?.titleHe ?? entry?.titleHe ?? id,
+      });
     }
-    for (const [pageId, scan] of Object.entries(scanResults)) {
-      const staticPage = SCORED_PAGES.find(p => p.id === pageId);
-      livePages.set(pageId, mergeScanWithStatic(scan, staticPage));
-    }
-    return Array.from(livePages.values());
-  }, [scanResults]);
+    return Array.from(scores.values());
+  }, [pages, scanResults]);
 }
 
 export function useLiveExecutionTasks(

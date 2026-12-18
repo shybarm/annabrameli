@@ -12,6 +12,7 @@ export const INTENT_LABELS: Record<IntentType, { label: string; color: string; i
 };
 
 export interface ClusterPage {
+  draftId?: string;
   path: string;
   titleHe: string;
   role: 'pillar' | 'supporting' | 'missing' | 'duplicate' | 'weak';
@@ -62,7 +63,7 @@ export const TOPIC_CLUSTERS: TopicCluster[] = [
     summary: 'נושא מבוקש מאוד עם כיסוי מינימלי. חסר דף pillar ייעודי.',
     missingIntents: ['definition', 'symptom', 'treatment', 'reassurance'],
     pages: [
-      { path: '', titleHe: 'אלרגיה לחלב פרה אצל תינוקות - מדריך להורים', role: 'missing', intent: 'definition', geoScore: 0, notes: 'דף Pillar חסר לחלוטין' },
+      { path: '', draftId: 'milk-allergy', titleHe: 'אלרגיה לחלב פרה אצל תינוקות - מדריך להורים', role: 'missing', intent: 'definition', geoScore: 0, notes: 'מדריך בתכנון' },
       { path: '', titleHe: 'תסמיני אלרגיה לחלב - מה לחפש', role: 'missing', intent: 'symptom', geoScore: 0 },
       { path: '', titleHe: 'תחליפי חלב בטוחים לתינוקות אלרגיים', role: 'missing', intent: 'treatment', geoScore: 0 },
       { path: '', titleHe: 'האם הילד שלי באמת אלרגי לחלב?', role: 'missing', intent: 'reassurance', geoScore: 0 },
@@ -112,7 +113,7 @@ export const TOPIC_CLUSTERS: TopicCluster[] = [
     pages: [
       { path: '/knowledge/פריחה-אחרי-במבה', titleHe: 'פריחה אחרי במבה', role: 'weak', intent: 'symptom', geoScore: 5, notes: 'קשור חלקית - לא מכסה אקזמה' },
       { path: '/knowledge/אודם-סביב-הפה-אחרי-אלרגן', titleHe: 'אדמומיות סביב הפה', role: 'weak', intent: 'reassurance', geoScore: 5, notes: 'צר מדי - לא מכסה עור באופן כללי' },
-      { path: '', titleHe: 'אטופיק דרמטיטיס (אקזמה) בילדים - מדריך מלא', role: 'missing', intent: 'definition', geoScore: 0, notes: 'Pillar חסר - עדיפות גבוהה' },
+      { path: '', draftId: 'atopic-dermatitis', titleHe: 'אטופיק דרמטיטיס (אקזמה) בילדים - מדריך מלא', role: 'missing', intent: 'definition', geoScore: 0, notes: 'מדריך בתכנון' },
       { path: '', titleHe: 'האם הפריחה של הילד שלי קשורה לאלרגיה?', role: 'missing', intent: 'symptom', geoScore: 0 },
       { path: '', titleHe: 'טיפול באקזמה - קרמים, מניעה, ומתי לפנות לרופא', role: 'missing', intent: 'treatment', geoScore: 0 },
     ],
@@ -208,7 +209,7 @@ export const COVERAGE_VERDICT_MAP: Record<TopicCluster['coverageVerdict'], { lab
 export const ROLE_META: Record<ClusterPage['role'], { label: string; color: string }> = {
   pillar: { label: 'Pillar', color: 'bg-primary text-primary-foreground' },
   supporting: { label: 'תומך', color: 'bg-secondary text-secondary-foreground' },
-  missing: { label: 'חסר', color: 'bg-destructive text-destructive-foreground' },
+  missing: { label: 'פער תוכן', color: 'bg-amber-50 text-amber-800' },
   duplicate: { label: 'כפילות', color: 'bg-amber-500 text-white' },
   weak: { label: 'חלש', color: 'bg-orange-500 text-white' },
 };

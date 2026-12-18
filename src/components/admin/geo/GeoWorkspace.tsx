@@ -1,3 +1,6 @@
+import { planned } from '@/lib/geo/publication';
+import { usePublication } from './usePublication';
+import { PublicationLabel } from './GeoPublication';
 import { useState } from 'react';
 import {
   WORKSPACE_BRIEFS, type RewriteBrief,
@@ -34,16 +37,16 @@ function ScoreArrow({ from, to }: { from: number; to: number }) {
 
 function BriefCard({ brief, onClick }: { brief: RewriteBrief; onClick: () => void }) {
   const pm = priorityMeta[brief.rewritePriority];
-  const isNew = brief.currentGeoScore === 0;
+  const isNew = planned(brief.id, usePublication().pages);
   return (
     <Card className="border-border/50 cursor-pointer hover:border-primary/40 transition-colors" onClick={onClick}>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${pm.color} ${pm.bg}`}>{pm.label}</span>
+              {!isNew && <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${pm.color} ${pm.bg}`}>{pm.label}</span>}
               <Badge variant="outline" className="text-[10px]">{brief.pageType}</Badge>
-              {isNew && <Badge variant="destructive" className="text-[10px]">דף חדש</Badge>}
+              <PublicationLabel id={brief.id} />
             </div>
             <h3 className="text-sm font-bold text-foreground">{brief.suggestedTitle}</h3>
             <p className="text-[11px] font-mono text-muted-foreground mt-0.5">{brief.pagePath}</p>
@@ -51,7 +54,7 @@ function BriefCard({ brief, onClick }: { brief: RewriteBrief; onClick: () => voi
           <ScoreArrow from={brief.currentGeoScore} to={brief.targetGeoScore} />
         </div>
         <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" />{brief.issues.length} בעיות</span>
+          <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3" />{brief.issues.length} {isNew ? 'נקודות לעריכה' : 'בעיות'}</span>
           <span className="flex items-center gap-1"><List className="h-3 w-3" />{brief.sectionOutline.length} סקציות</span>
           <span className="flex items-center gap-1"><HelpCircle className="h-3 w-3" />{brief.faqSuggestions.length} FAQ</span>
           <span className="flex items-center gap-1"><Link2 className="h-3 w-3" />{brief.internalLinkingSuggestions.length} קישורים</span>
@@ -73,7 +76,9 @@ function SectionBlock({ title, icon: Icon, children }: { title: string; icon: ty
 }
 
 function BriefDetail({ brief, open, onClose }: { brief: RewriteBrief | null; open: boolean; onClose: () => void }) {
+  const { pages } = usePublication();
   if (!brief) return null;
+  const isNew = planned(brief.id, pages);
   const pm = priorityMeta[brief.rewritePriority];
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -90,20 +95,21 @@ function BriefDetail({ brief, open, onClose }: { brief: RewriteBrief | null; ope
 
         <div className="space-y-6 mt-4">
           {/* Priority & Rationale */}
-          <div className={`p-3 rounded-lg border ${brief.rewritePriority === 'critical' ? 'border-destructive/30 bg-destructive/5' : 'border-border/50'}`}>
+          <div className={`p-3 rounded-lg border ${!isNew && brief.rewritePriority === 'critical' ? 'border-destructive/30 bg-destructive/5' : 'border-border/50'}`}>
             <div className="flex items-center gap-2 mb-1">
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${pm.color} ${pm.bg}`}>{pm.label}</span>
-              <span className="text-xs font-semibold text-foreground">עדיפות שכתוב</span>
+              {!isNew && <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${pm.color} ${pm.bg}`}>{pm.label}</span>}
+              <span className="text-xs font-semibold text-foreground">{isNew ? 'הכנה לפרסום' : 'עדיפות שכתוב'}</span>
+              <PublicationLabel id={brief.id} />
             </div>
             <p className="text-xs text-muted-foreground">{brief.rewriteRationale}</p>
           </div>
 
           {/* Issues */}
-          <SectionBlock title={`בעיות נוכחיות (${brief.issues.length})`} icon={AlertTriangle}>
+          <SectionBlock title={`${isNew ? 'נקודות לעריכה' : 'בעיות נוכחיות'} (${brief.issues.length})`} icon={AlertTriangle}>
             <div className="space-y-1">
               {brief.issues.map((issue, i) => (
-                <div key={i} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-destructive/5">
-                  <span className="text-destructive mt-0.5">✗</span>
+                <div key={i} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-muted/50">
+                  <span>{isNew ? '•' : '✗'}</span>
                   <span className="text-foreground">{issue}</span>
                 </div>
               ))}
@@ -228,16 +234,18 @@ function BriefDetail({ brief, open, onClose }: { brief: RewriteBrief | null; ope
 export function GeoWorkspace() {
   const [selectedBrief, setSelectedBrief] = useState<RewriteBrief | null>(null);
 
-  const totalIssues = WORKSPACE_BRIEFS.reduce((s, b) => s + b.issues.length, 0);
-  const newPages = WORKSPACE_BRIEFS.filter(b => b.currentGeoScore === 0).length;
-  const critical = WORKSPACE_BRIEFS.filter(b => b.rewritePriority === 'critical').length;
+  const { pages } = usePublication();
+  const liveBriefs = WORKSPACE_BRIEFS.filter(b => !planned(b.id, pages));
+  const totalIssues = liveBriefs.reduce((s, b) => s + b.issues.length, 0);
+  const newPages = WORKSPACE_BRIEFS.length - liveBriefs.length;
+  const critical = liveBriefs.filter(b => b.rewritePriority === 'critical').length;
   const avgTarget = Math.round(WORKSPACE_BRIEFS.reduce((s, b) => s + b.targetGeoScore, 0) / WORKSPACE_BRIEFS.length * 10) / 10;
 
   const stats = [
     { label: 'דפים מנותחים', value: WORKSPACE_BRIEFS.length, icon: FileText, accent: 'text-primary' },
-    { label: 'דפים חדשים', value: newPages, icon: Star, accent: 'text-purple-600 dark:text-purple-400' },
-    { label: 'קריטיים', value: critical, icon: AlertTriangle, accent: 'text-destructive' },
-    { label: 'סה"כ בעיות', value: totalIssues, icon: Hash, accent: 'text-amber-600 dark:text-amber-400' },
+    { label: 'טיוטות לדפים חדשים', value: newPages, icon: Star, accent: 'text-purple-600 dark:text-purple-400' },
+    { label: 'עדיפות שכתוב גבוהה', value: critical, icon: AlertTriangle, accent: 'text-destructive' },
+    { label: 'בעיות בדפים קיימים', value: totalIssues, icon: Hash, accent: 'text-amber-600 dark:text-amber-400' },
     { label: 'ציון יעד ממוצע', value: avgTarget, icon: TrendingUp, accent: 'text-emerald-600 dark:text-emerald-400' },
   ];
 

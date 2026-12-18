@@ -83,6 +83,7 @@ export async function cronSnapshot(pages: Page[]) {
     }
   }
   return {
+    failed: daily.failed,
     discovery: settings.data?.find((s) => s.key === "geo_autopilot:discovery")
       ?.value as unknown as Discovery | undefined,
     sources,

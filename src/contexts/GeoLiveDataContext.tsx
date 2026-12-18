@@ -82,6 +82,9 @@ export function GeoLiveDataProvider({ children }: { children: ReactNode }) {
               pageId: row.page_id,
               scannedAt: row.scanned_at,
               dimensions: row.dimensions,
+              contentHash: row.content_hash,
+              dataSource: row.dimensions?.answerClarity?.impact === 'זיהוי תבנית בלבד'
+                ? 'local_draft' : undefined,
               overallScore: Number(row.overall_score),
               blockers: row.blockers || [],
               recommendations: row.recommendations || [],
